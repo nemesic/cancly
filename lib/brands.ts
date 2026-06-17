@@ -12,7 +12,8 @@ export type Brand = {
 
 export type CatalogPlan = { name?: string; price: number; cycle: Cycle; cur: Currency };
 
-export type RegionalPrice = { price: number; cycle: Cycle; cur: Currency }; // cur identifies the region (₴=UA, $=US, €=EU)
+export type Region = 'UA' | 'US' | 'EU';
+export type RegionalPrice = { region: Region; price: number; cycle: Cycle; cur: Currency }; // region ≠ cur (e.g. UA Spotify billed in $)
 
 /** Month the regional price snapshot was last hand-verified. Shown to the user. */
 export const PRICES_AS_OF = '2026-06';
@@ -37,7 +38,7 @@ export type CatalogBrand = {
 };
 
 export const BRAND_CATALOG: CatalogBrand[] = [
-  { name: 'Netflix', match: 'netflix', domain: 'netflix.com', bg: '#E50914', letter: 'N', category: 'video', aliases: ['нетфлікс'], regional: [{ price: 19.99, cycle: 'monthly', cur: '$' }, { price: 13.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'netflix' },
+  { name: 'Netflix', match: 'netflix', domain: 'netflix.com', bg: '#E50914', letter: 'N', category: 'video', aliases: ['нетфлікс'], regional: [{ region: 'US', price: 19.99, cycle: 'monthly', cur: '$' }, { region: 'EU', price: 13.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'netflix' },
   { name: 'Disney+', match: 'disney', domain: 'disneyplus.com', bg: '#113CCF', letter: 'D', category: 'video', aliases: ['дісней'], cancelGuideId: 'disney' },
   { name: 'HBO Max', match: 'hbo', domain: 'max.com', bg: '#0046FF', letter: 'M', category: 'video' },
   { name: 'Max', match: 'max', domain: 'max.com', bg: '#0046FF', letter: 'M', category: 'video' },
@@ -46,12 +47,12 @@ export const BRAND_CATALOG: CatalogBrand[] = [
   { name: 'Paramount+', match: 'paramount', domain: 'paramountplus.com', bg: '#0064FF', letter: 'P', category: 'video' },
   { name: 'Peacock', match: 'peacock', domain: 'peacocktv.com', bg: '#111111', letter: 'P', category: 'video' },
   { name: 'Apple TV+', match: 'apple tv', domain: 'tv.apple.com', bg: '#111111', icon: 'tv', category: 'video' },
-  { name: 'YouTube Premium', match: 'youtube', domain: 'youtube.com', bg: '#FF3B30', icon: 'logo-youtube', category: 'video', aliases: ['ютуб', 'юутб'], regional: [{ price: 99, cycle: 'monthly', cur: '₴' }, { price: 15.99, cycle: 'monthly', cur: '$' }, { price: 12.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'youtube' },
+  { name: 'YouTube Premium', match: 'youtube', domain: 'youtube.com', bg: '#FF3B30', icon: 'logo-youtube', category: 'video', aliases: ['ютуб', 'юутб'], regional: [{ region: 'UA', price: 99, cycle: 'monthly', cur: '₴' }, { region: 'US', price: 15.99, cycle: 'monthly', cur: '$' }, { region: 'EU', price: 12.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'youtube' },
   { name: 'Crunchyroll', match: 'crunchyroll', domain: 'crunchyroll.com', bg: '#F47521', letter: 'C', category: 'video' },
   { name: 'MEGOGO', match: 'megogo', domain: 'megogo.net', bg: '#FF0A4B', letter: 'M', category: 'video', aliases: ['мегого'], plans: [{ name: 'Оптимальна', price: 199, cycle: 'monthly', cur: '₴' }], cancelGuideId: 'megogo' },
   { name: 'SWEET.TV', match: 'sweet', domain: 'sweet.tv', bg: '#7B2CBF', letter: 'S', category: 'video', aliases: ['світ тб', 'свит тв'], plans: [{ name: 'L', price: 200, cycle: 'monthly', cur: '₴' }], cancelGuideId: 'sweettv' },
   { name: 'DAZN', match: 'dazn', domain: 'dazn.com', bg: '#0F0F0F', letter: 'D', category: 'video' },
-  { name: 'Spotify', match: 'spotify', domain: 'spotify.com', bg: '#1DB954', icon: 'musical-notes', category: 'music', aliases: ['спотіфай', 'спотифай'], regional: [{ price: 12.99, cycle: 'monthly', cur: '$' }, { price: 11.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'spotify' },
+  { name: 'Spotify', match: 'spotify', domain: 'spotify.com', bg: '#1DB954', icon: 'musical-notes', category: 'music', aliases: ['спотіфай', 'спотифай'], regional: [{ region: 'US', price: 12.99, cycle: 'monthly', cur: '$' }, { region: 'UA', price: 4.99, cycle: 'monthly', cur: '$' }, { region: 'EU', price: 11.99, cycle: 'monthly', cur: '€' }], cancelGuideId: 'spotify' },
   { name: 'Apple Music', match: 'apple music', domain: 'apple.com', bg: '#FA2D48', icon: 'musical-note', category: 'music' },
   { name: 'YouTube Music', match: 'youtube music', domain: 'music.youtube.com', bg: '#FF0000', icon: 'logo-youtube', category: 'music' },
   { name: 'Deezer', match: 'deezer', domain: 'deezer.com', bg: '#A238FF', letter: 'D', category: 'music' },
@@ -310,15 +311,23 @@ export function getRegionalPrices(name: string): RegionalPrice[] {
   return getCatalogBrand(name)?.regional ?? [];
 }
 
+const REGION_BY_CURRENCY: Record<Currency, Region> = { '₴': 'UA', '$': 'US', '€': 'EU' };
+
+/** The user's region, derived from their currency setting. `$` defaults to US. */
+export function regionForCurrency(cur: Currency): Region {
+  return REGION_BY_CURRENCY[cur];
+}
+
 /**
- * Price hint for a specific region/currency. Prefers the regional snapshot entry
- * matching `cur`; otherwise falls back to getBrandPrice() (plans, then legacy).
+ * Curated price for a specific region. The returned `cur` may differ from the
+ * region's usual currency (e.g. UA Spotify is billed in $). Falls back to
+ * getBrandPrice() when there is no regional entry for that region.
  */
-export function getBrandPriceForCurrency(
+export function getBrandPriceForRegion(
   name: string,
-  cur: Currency
+  region: Region
 ): { price: number; cur: Currency; cycle: Cycle } | undefined {
-  const hit = getRegionalPrices(name).find((r) => r.cur === cur);
+  const hit = getRegionalPrices(name).find((r) => r.region === region);
   if (hit) return { price: hit.price, cur: hit.cur, cycle: hit.cycle };
   return getBrandPrice(name);
 }
