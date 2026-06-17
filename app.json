@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Cancly",
+    "slug": "cancly",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/cancly-icon-1024.png",
+    "scheme": "cancly",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0D0D0F",
+        "foregroundImage": "./assets/images/cancly-mark-darktrack-transparent-1024.png"
+      },
+      "edgeToEdgeEnabled": true,
+      "predictiveBackGestureEnabled": true
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/cancly-icon-rounded-1024.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-notifications",
+        {
+          "color": "#A78BFA"
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/cancly-mark-darktrack-transparent-1024.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#f3f2f5",
+          "dark": {
+            "backgroundColor": "#0D0D0C"
+          }
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      "expo-localization"
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}
