@@ -1,5 +1,6 @@
 import * as Notifications from 'expo-notifications';
-import { scheduleRecheck } from './notifications';
+import { reminderContent, scheduleRecheck } from './notifications';
+import { getVerdict } from './advisor';
 import type { Subscription } from './types';
 
 jest.mock('expo-notifications', () => ({
@@ -22,4 +23,61 @@ test('scheduleRecheck schedules a notification ~30 days out', async () => {
   const fireMs = call.trigger.date.getTime();
   const expected = Date.now() + 30 * 86_400_000;
   expect(Math.abs(fireMs - expected)).toBeLessThan(2 * 86_400_000);
+});
+
+const DAY2 = 86_400_000;
+const ago = (d: number) => new Date(Date.now() - d * DAY2).toISOString().slice(0, 10);
+function rsub(over: Partial<Subscription> = {}): Subscription {
+  return { id: '1', name: 'Netflix', price: 100, cycle: 'monthly', nextPayment: ago(-2), category: 'video', ...over };
+}
+
+test('trial → trial keys regardless of verdict', () => {
+  const s = rsub({ isTrial: true, nextPayment: ago(-3) });
+  expect(reminderContent(s, getVerdict(s, [s], '₴'))).toEqual({
+    titleKey: 'notif.trialTitle',
+    bodyKey: 'notif.trialBody',
+    params: {},
+  });
+});
+
+test('keep → plain charge keys', () => {
+  const s = rsub({ lastUsed: ago(5) });
+  const v = getVerdict(s, [s], '₴');
+  expect(v.call).toBe('keep');
+  expect(reminderContent(s, v)).toEqual({ titleKey: 'notif.chargeTitle', bodyKey: 'notif.chargeBody', params: {} });
+});
+
+test('cancel + unused flag → unused body, no days', () => {
+  const s = rsub({ unused: true });
+  const v = getVerdict(s, [s], '₴');
+  expect(v.call).toBe('cancel');
+  expect(reminderContent(s, v)).toEqual({ titleKey: 'notif.nudge.title', bodyKey: 'notif.nudge.unused', params: {} });
+});
+
+test('cancel + stale → staleCancel body with days', () => {
+  // staleLong(+2) + priceUp(+1) + bigShare(+1) = 4 → cancel, with a staleness reason.
+  const s = rsub({ lastUsed: ago(120), price: 120, priceHistory: [{ price: 100, changedAt: ago(10) }] });
+  const v = getVerdict(s, [s], '₴');
+  expect(v.call).toBe('cancel');
+  const c = reminderContent(s, v);
+  expect(c.titleKey).toBe('notif.nudge.title');
+  expect(c.bodyKey).toBe('notif.nudge.staleCancel');
+  expect(Number(c.params.days)).toBeGreaterThanOrEqual(110);
+});
+
+test('review + stale → staleReview body with days', () => {
+  const s = rsub({ lastUsed: ago(100) });
+  const v = getVerdict(s, [s], '₴');
+  expect(v.call).toBe('review');
+  const c = reminderContent(s, v);
+  expect(c.bodyKey).toBe('notif.nudge.staleReview');
+  expect(Number(c.params.days)).toBeGreaterThanOrEqual(90);
+});
+
+test('review with no usage signal (price-only) → neutral body, no days', () => {
+  // No lastUsed, not unused: priceUp(+1) + bigShare(+1) = 2 → review, confidence low.
+  const s = rsub({ price: 120, priceHistory: [{ price: 100, changedAt: ago(10) }] });
+  const v = getVerdict(s, [s], '₴');
+  expect(v.call).toBe('review');
+  expect(reminderContent(s, v)).toEqual({ titleKey: 'notif.nudge.title', bodyKey: 'notif.nudge.neutral', params: {} });
 });

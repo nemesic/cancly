@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { getVerdict, type Verdict } from './advisor';
 import { cycleShort, money, parseISODate } from './format';
 import i18n from './i18n';
 import { getDefaultReminderDays } from './settings';
@@ -52,6 +53,40 @@ function reminderDate(sub: Subscription): Date | null {
   fire.setDate(fire.getDate() - days);
   fire.setHours(REMINDER_HOUR, 0, 0, 0);
   return fire.getTime() > Date.now() ? fire : null;
+}
+
+export type ReminderContent = { titleKey: string; bodyKey: string; params: Record<string, string | number> };
+
+/**
+ * Pick the i18n keys for a reminder from the advisor verdict. Pure — no i18n, no
+ * native. `price`/`cycle`/`name` are merged in by reminderBody; this only adds a
+ * `days` param when there is a real staleness signal.
+ */
+export function reminderContent(sub: Subscription, verdict: Verdict): ReminderContent {
+  if (sub.isTrial) {
+    return { titleKey: 'notif.trialTitle', bodyKey: 'notif.trialBody', params: {} };
+  }
+
+  if (verdict.call === 'cancel' || verdict.call === 'review') {
+    const stale = verdict.reasons.find(
+      (r) => r.key === 'advisor.reason.staleLong' || r.key === 'advisor.reason.stale'
+    );
+    const unused = verdict.reasons.some((r) => r.key === 'advisor.reason.unused');
+
+    if (verdict.call === 'cancel' && unused) {
+      return { titleKey: 'notif.nudge.title', bodyKey: 'notif.nudge.unused', params: {} };
+    }
+    if (stale) {
+      return {
+        titleKey: 'notif.nudge.title',
+        bodyKey: verdict.call === 'cancel' ? 'notif.nudge.staleCancel' : 'notif.nudge.staleReview',
+        params: { days: Number(stale.params?.days ?? 0) },
+      };
+    }
+    return { titleKey: 'notif.nudge.title', bodyKey: 'notif.nudge.neutral', params: {} };
+  }
+
+  return { titleKey: 'notif.chargeTitle', bodyKey: 'notif.chargeBody', params: {} };
 }
 
 function reminderBody(sub: Subscription): { title: string; body: string } {
