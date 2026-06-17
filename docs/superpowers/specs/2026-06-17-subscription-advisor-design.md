@@ -57,13 +57,12 @@ type Reason = {
   params?: Record<string, string | number>;
 };
 
-type Lever = { icon?: string } & (
-  | { kind: 'split'; n: number; share: number; currency?: Currency }   // suggest ÷N (default 2), real share
-  | { kind: 'cheaperPlan'; planName?: string; price: number; save: number; currency?: Currency }
-  | { kind: 'annual' }                                                 // question only, no number
-  | { kind: 'recheck'; days: number }                                  // schedule a re-check reminder
-  | { kind: 'logUsage' }                                               // update last-used (low confidence)
-);
+type Lever =
+  | { kind: 'split'; n: number; share: number; currency?: Currency; icon?: string }  // ÷N (default 2), real share
+  | { kind: 'cheaperPlan'; planName?: string; price: number; save: number; currency?: Currency; icon?: string }
+  | { kind: 'annual'; icon?: string }                                  // question only, no number
+  | { kind: 'recheck'; days: number; icon?: string }                   // schedule a re-check reminder
+  | { kind: 'logUsage'; icon?: string };                               // update last-used (low confidence)
 
 type Verdict = {
   call: VerdictCall;
@@ -110,7 +109,8 @@ Price:
 Trial:
 - `sub.isTrial` and due within 7 days → force `call: 'review'` regardless of score,
   with `reason.trialEnding` (params: days). Trial framing always wins because the
-  decision is genuinely time-boxed.
+  decision is genuinely time-boxed. Trial forcing overrides the normal banding,
+  but still respects `confidence` (computed as usual from usage data).
 
 ### Banding
 
@@ -134,9 +134,9 @@ Each lever is included only when genuinely applicable:
 
 - **split** — `isShareable(sub.name)` and (`!sub.splitWith || sub.splitWith <= 1`).
   `n` defaults to 2; `share = splitShare(sub.price, n)` is the real per-person cost.
-  Copy: "Розділити на N" (e.g. "Розділити на 2"). Tapping opens **edit**, where the
-  user picks the real number of people (2 / 3 / 4+) — the lever is the entry point,
-  the exact split is set in the form.
+  Copy always shows the concrete number it suggests — **"Розділити на 2"**, never
+  the abstract "N". Tapping opens **edit**, where the user picks the real number of
+  people (2 / 3 / 4+) — the lever is the entry point, the exact split is set in the form.
 - **cheaperPlan** — only when `getCatalogBrand(sub.name)` has a `plans` entry whose
   monthly-equivalent price (same currency as the sub) is strictly below the sub's
   current monthly-equivalent. `save = current − plan` (real delta), with `planName`.
@@ -164,7 +164,9 @@ Each lever is included only when genuinely applicable:
     - keep → `colors.positive` (green `#34D399`), icon e.g. `checkmark-circle`
     - review → `colors.warn` (amber `#E0A86B`), icon e.g. `alert-circle`
     - cancel → a dedicated **danger red** (new local constant, e.g. `DANGER = '#F2655C'`
-      added to `lib/theme.ts`, since the palette has no red), icon e.g. `close-circle`
+      added to `lib/theme.ts`, since the palette has no red), icon e.g. `close-circle`.
+      This red is reserved **specifically for the cancel verdict**, so it stays
+      visually distinct from the existing amber `warn` used for due-soon/other warnings.
   - **One-line summary** keyed off `call` + `confidence`.
   - **2–4 evidence bullets** from `reasons`, each with its icon and tone colour.
   - **Lever chips** from `levers`, each with an icon:
