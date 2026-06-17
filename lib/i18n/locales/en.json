@@ -29,6 +29,8 @@
       "logUsage": "Update usage data"
     },
     "recheckScheduled": "We'll remind you in {{days}} days",
+    "recheckTitle": "Still using {{name}}?",
+    "recheckBody": "Time to re-check whether {{name}} is worth keeping.",
     "list": { "title": "Recommendations", "empty": "Nothing to review — your subscriptions look healthy." },
     "chip": "Recommendations"
   },

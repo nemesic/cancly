@@ -92,3 +92,27 @@ export async function syncReminders(subs: Subscription[]): Promise<void> {
     console.warn('[cancly] failed to sync reminders', e);
   }
 }
+
+/** Schedule a one-off "re-check this subscription" reminder N days from now. */
+export async function scheduleRecheck(sub: Subscription, days: number): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const granted = permissionGranted || (await ensurePermissions());
+  if (!granted) return;
+
+  const fire = new Date();
+  fire.setDate(fire.getDate() + days);
+  fire.setHours(REMINDER_HOUR, 0, 0, 0);
+
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: i18n.t('advisor.recheckTitle', { name: sub.name }),
+        body: i18n.t('advisor.recheckBody', { name: sub.name }),
+        ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null),
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: fire },
+    });
+  } catch (e) {
+    console.warn('[cancly] failed to schedule recheck', e);
+  }
+}
