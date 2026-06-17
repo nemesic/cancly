@@ -147,6 +147,13 @@
     "perDay": "≈ {{amount}} / day"
   },
   "form": {
+    "regional": {
+      "title": "Prices in other regions",
+      "asOf": "≈ as of {{month}} · verify with the provider",
+      "ua": "Ukraine",
+      "us": "United States",
+      "eu": "EU / Eurozone"
+    },
     "new": "New subscription",
     "edit": "Edit",
     "save": "Save",
