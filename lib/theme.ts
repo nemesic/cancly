@@ -36,6 +36,9 @@ export const ACCENTS = [ACCENT];
 
 export const WARN = '#E0A86B';
 
+// Reserved for the advisor's "cancel" verdict only — kept distinct from WARN.
+export const DANGER = '#F2655C';
+
 export const RADIUS = { sm: 12, md: 16, lg: 22, xl: 28, pill: 30 };
 
 export interface Palette {
