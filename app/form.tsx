@@ -18,7 +18,7 @@ import { useSettings, useMoney } from '@/hooks/use-settings';
 import { useSubscriptions } from '@/hooks/use-subscriptions';
 import { FONT, TABULAR } from '@/lib/theme';
 import { CATEGORIES } from '@/lib/categories';
-import { getBrand, getBrandPriceForCurrency, getRegionalPrices, searchBrands, PRICES_AS_OF, type CatalogBrand, type RegionalPrice } from '@/lib/brands';
+import { getBrand, getBrandPriceForRegion, regionForCurrency, getRegionalPrices, searchBrands, PRICES_AS_OF, type CatalogBrand, type RegionalPrice, type Region } from '@/lib/brands';
 import { cycleShort, cycleWord, formatDate, formatMonthYear, parseISODate, toISODate } from '@/lib/format';
 import type { Currency } from '@/lib/settings';
 import type { Cycle } from '@/lib/types';
@@ -82,7 +82,7 @@ export default function FormScreen() {
   function pickBrand(b: CatalogBrand) {
     setName(b.name);
     setCategory(b.category);
-    const hint = getBrandPriceForCurrency(b.name, cur);
+    const hint = getBrandPriceForRegion(b.name, regionForCurrency(cur));
     if (hint && !price.trim()) {
       setPrice(String(hint.price));
       setCur(hint.cur);
@@ -273,11 +273,11 @@ export default function FormScreen() {
                 {showRegions && (
                   <View style={{ marginTop: 10, gap: 8 }}>
                     {regional.map((r: RegionalPrice) => (
-                      <Spring key={r.cur} onPress={() => { setPrice(String(r.price)); setCur(r.cur); setCycle(r.cycle); }}>
+                      <Spring key={r.region} onPress={() => { setPrice(String(r.price)); setCur(r.cur); setCycle(r.cycle); }}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border }}>
-                          <Text style={{ fontSize: 16 }}>{REGION_META[r.cur].flag}</Text>
+                          <Text style={{ fontSize: 16 }}>{REGION_META[r.region].flag}</Text>
                           <Text style={{ flex: 1, fontFamily: FONT.text600, fontSize: 13, color: colors.text }}>
-                            {t(REGION_META[r.cur].key)}
+                            {t(REGION_META[r.region].key)}
                           </Text>
                           <Text style={[{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }, TABULAR]}>
                             {money(r.price, 2, r.cur)} {cycleShort(r.cycle)}
@@ -463,10 +463,10 @@ function defaultNextDate(): Date {
   return d;
 }
 
-const REGION_META: Record<Currency, { flag: string; key: string }> = {
-  '₴': { flag: '🇺🇦', key: 'form.regional.ua' },
-  '$': { flag: '🇺🇸', key: 'form.regional.us' },
-  '€': { flag: '🇪🇺', key: 'form.regional.eu' },
+const REGION_META: Record<Region, { flag: string; key: string }> = {
+  UA: { flag: '🇺🇦', key: 'form.regional.ua' },
+  US: { flag: '🇺🇸', key: 'form.regional.us' },
+  EU: { flag: '🇪🇺', key: 'form.regional.eu' },
 };
 
 function StepBtn({ icon, disabled, onPress }: { icon: keyof typeof Ionicons.glyphMap; disabled?: boolean; onPress: () => void }) {
