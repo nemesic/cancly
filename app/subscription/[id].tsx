@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { View, Text, ScrollView, Alert, Linking } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,6 +19,9 @@ import { getCancelGuide } from '@/lib/cancel-guides';
 import { type Language } from '@/lib/i18n';
 import { cycleShort, cycleWord, daysUntil, dueLabel, formatDate, splitShare, toMonthly } from '@/lib/format';
 import { convert } from '@/lib/rates';
+import { getVerdict, type Lever } from '@/lib/advisor';
+import VerdictCard from '@/components/cancly/verdict-card';
+import { scheduleRecheck } from '@/lib/notifications';
 
 export default function DetailScreen() {
   const { colors, currency: base } = useSettings();
@@ -25,7 +29,7 @@ export default function DetailScreen() {
   const money = useMoney();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { getById, cancelAndSave } = useSubscriptions();
+  const { getById, cancelAndSave, subscriptions } = useSubscriptions();
 
   const sub = id ? getById(id) : undefined;
 
@@ -40,6 +44,26 @@ export default function DetailScreen() {
         </SafeAreaView>
       </Screen>
     );
+  }
+
+  const [showVerdict, setShowVerdict] = useState(false);
+  const verdict = getVerdict(sub, subscriptions, base);
+
+  function onLever(lever: Lever) {
+    switch (lever.kind) {
+      case 'split':
+      case 'logUsage':
+        router.push(`/form?id=${sub!.id}`);
+        break;
+      case 'recheck':
+        scheduleRecheck(sub!, lever.days);
+        Alert.alert(t('advisor.recheckScheduled', { days: lever.days }));
+        break;
+      case 'cheaperPlan':
+      case 'annual':
+        // informational only — no destructive action
+        break;
+    }
   }
 
   const cat = getCategory(sub.category);
@@ -159,6 +183,39 @@ export default function DetailScreen() {
                 <FactCard label={t('detail.remind')} value={t('detail.remindValue', { count: sub.reminderDays ?? 3 })} />
               </View>
             ) : null}
+
+            {sub.sharedWith && sub.sharedWith.length > 0 ? (
+              <GlassCard radius={20}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="people" size={18} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }}>{t('detail.sharedWith')}</Text>
+                    <Text style={{ fontFamily: FONT.text500, fontSize: 12.5, color: colors.dim, marginTop: 2 }}>
+                      {t('detail.sharedYouAnd', { names: sub.sharedWith.join(', ') })}
+                    </Text>
+                  </View>
+                </View>
+              </GlassCard>
+            ) : null}
+
+            {/* Cancly recommendation */}
+            <Spring onPress={() => setShowVerdict((v) => !v)}>
+              <GlassCard radius={20}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
+                  </View>
+                  <Text style={{ flex: 1, fontFamily: FONT.text700, fontSize: 13.5, color: colors.text }}>
+                    {t('advisor.button')}
+                  </Text>
+                  <Ionicons name={showVerdict ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+                </View>
+              </GlassCard>
+            </Spring>
+
+            {showVerdict ? <VerdictCard verdict={verdict} sub={sub} onLever={onLever} /> : null}
 
             {/* how to cancel */}
             <GlassCard radius={24} intensity={24}>
