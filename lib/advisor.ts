@@ -1,3 +1,4 @@
+import { getCatalogBrand, isShareable } from './brands';
 import { daysUntil, splitShare, toMonthly } from './format';
 import { convert, fxTrend } from './rates';
 import type { Currency } from './settings';
@@ -34,6 +35,7 @@ export type Verdict = {
 const DAY = 86_400_000;
 const FX_THRESHOLD = 0.05;
 const BIG_SHARE = 0.25;
+const RECHECK_DAYS = 30;
 
 function daysSince(iso?: string): number {
   return iso ? (Date.now() - new Date(iso).getTime()) / DAY : Infinity;
@@ -41,6 +43,46 @@ function daysSince(iso?: string): number {
 
 function monthlyInBase(s: Subscription, base: Currency): number {
   return convert(splitShare(toMonthly(s.price, s.cycle), s.splitWith), s.currency ?? base, base);
+}
+
+function buildLevers(sub: Subscription, base: Currency, call: VerdictCall, confidence: Confidence): Lever[] {
+  const levers: Lever[] = [];
+
+  if (isShareable(sub.name) && (!sub.splitWith || sub.splitWith <= 1)) {
+    const n = 2;
+    levers.push({ kind: 'split', n, share: splitShare(sub.price, n), currency: sub.currency, icon: 'people-outline' });
+  }
+
+  const subCur = sub.currency ?? base;
+  const curMonthly = toMonthly(sub.price, sub.cycle);
+  let best: { name?: string; price: number; save: number } | null = null;
+  for (const plan of getCatalogBrand(sub.name)?.plans ?? []) {
+    if (plan.cur !== subCur) continue; // same currency only — never compare across currencies
+    const planMonthly = toMonthly(plan.price, plan.cycle);
+    if (planMonthly < curMonthly - 0.001) {
+      const save = curMonthly - planMonthly;
+      if (!best || save > best.save) best = { name: plan.name, price: plan.price, save };
+    }
+  }
+  if (best) {
+    levers.push({ kind: 'cheaperPlan', planName: best.name, price: best.price, save: best.save, currency: subCur, icon: 'pricetag-outline' });
+  }
+
+  if (sub.cycle === 'monthly') levers.push({ kind: 'annual', icon: 'calendar-outline' });
+  if (call === 'review') levers.push({ kind: 'recheck', days: RECHECK_DAYS, icon: 'alarm-outline' });
+  if (confidence === 'low') levers.push({ kind: 'logUsage', icon: 'create-outline' });
+
+  return levers;
+}
+
+function pickAction(call: VerdictCall, levers: Lever[]): VerdictAction | undefined {
+  if (call === 'cancel') return { kind: 'cancel' };
+  if (call === 'review') {
+    const recheck = levers.find((l) => l.kind === 'recheck');
+    if (recheck && recheck.kind === 'recheck') return { kind: 'recheck', days: recheck.days };
+    if (levers.some((l) => l.kind === 'split')) return { kind: 'split' };
+  }
+  return undefined;
 }
 
 export function getVerdict(sub: Subscription, allSubs: Subscription[], base: Currency): Verdict {
@@ -120,5 +162,6 @@ export function getVerdict(sub: Subscription, allSubs: Subscription[], base: Cur
   const rank: Record<ReasonTone, number> = { con: 0, pro: 1, neutral: 2 };
   reasons.sort((a, b) => rank[a.tone] - rank[b.tone]);
 
-  return { call, confidence, reasons, levers: [], suggestedAction: call === 'cancel' ? { kind: 'cancel' } : undefined };
+  const levers = buildLevers(sub, base, call, confidence);
+  return { call, confidence, reasons, levers, suggestedAction: pickAction(call, levers) };
 }

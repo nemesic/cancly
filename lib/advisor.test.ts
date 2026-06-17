@@ -57,3 +57,55 @@ test('FX does not fire or flip the call without rate history', () => {
   expect(v.reasons.some((r) => r.key === 'advisor.reason.fx')).toBe(false);
   expect(v.call).toBe('keep');
 });
+
+test('shareable + not split → split lever (÷2, real share)', () => {
+  const s = sub({ name: 'Netflix', price: 200, lastUsed: iso(5) });
+  const lever = getVerdict(s, [s], '₴').levers.find((l) => l.kind === 'split');
+  expect(lever).toEqual({ kind: 'split', n: 2, share: 100, currency: undefined, icon: 'people-outline' });
+});
+
+test('already-split shareable → no split lever', () => {
+  const s = sub({ name: 'Netflix', splitWith: 3, lastUsed: iso(5) });
+  expect(getVerdict(s, [s], '₴').levers.some((l) => l.kind === 'split')).toBe(false);
+});
+
+test('cheaper catalog plan in same currency → cheaperPlan lever with real save', () => {
+  // MEGOGO catalog plan is 199 ₴/mo; current sub is 300 ₴/mo.
+  const s = sub({ name: 'MEGOGO', price: 300, currency: '₴', lastUsed: iso(5) });
+  const lever = getVerdict(s, [s], '₴').levers.find((l) => l.kind === 'cheaperPlan');
+  expect(lever).toMatchObject({ kind: 'cheaperPlan', price: 199, save: 101 });
+});
+
+test('no cheaper plan → no cheaperPlan lever', () => {
+  const s = sub({ name: 'Acme Unknown', lastUsed: iso(5) });
+  expect(getVerdict(s, [s], '₴').levers.some((l) => l.kind === 'cheaperPlan')).toBe(false);
+});
+
+test('monthly → annual lever; yearly → none', () => {
+  const m = sub({ lastUsed: iso(5) });
+  const y = sub({ cycle: 'yearly', lastUsed: iso(5) });
+  expect(getVerdict(m, [m], '₴').levers.some((l) => l.kind === 'annual')).toBe(true);
+  expect(getVerdict(y, [y], '₴').levers.some((l) => l.kind === 'annual')).toBe(false);
+});
+
+test('recheck lever only on review verdict', () => {
+  const review = sub({ lastUsed: iso(100) });
+  const keep = sub({ lastUsed: iso(5) });
+  expect(getVerdict(review, [review], '₴').levers.some((l) => l.kind === 'recheck')).toBe(true);
+  expect(getVerdict(keep, [keep], '₴').levers.some((l) => l.kind === 'recheck')).toBe(false);
+});
+
+test('logUsage lever only on low confidence', () => {
+  const a = sub({ id: 'a' });
+  const b = sub({ id: 'b' });
+  expect(getVerdict(a, [a, b], '₴').levers.some((l) => l.kind === 'logUsage')).toBe(true);
+  const used = sub({ lastUsed: iso(5) });
+  expect(getVerdict(used, [used], '₴').levers.some((l) => l.kind === 'logUsage')).toBe(false);
+});
+
+test('suggestedAction: cancel verdict suggests cancel; review w/ recheck suggests recheck', () => {
+  const cancel = sub({ unused: true });
+  expect(getVerdict(cancel, [cancel], '₴').suggestedAction).toEqual({ kind: 'cancel' });
+  const review = sub({ lastUsed: iso(100) });
+  expect(getVerdict(review, [review], '₴').suggestedAction).toEqual({ kind: 'recheck', days: 30 });
+});
