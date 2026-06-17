@@ -57,11 +57,13 @@ type Reason = {
   params?: Record<string, string | number>;
 };
 
-type Lever =
-  | { kind: 'split'; share: number; currency?: Currency }      // price ÷ N, real
+type Lever = { icon?: string } & (
+  | { kind: 'split'; n: number; share: number; currency?: Currency }   // suggest ÷N (default 2), real share
   | { kind: 'cheaperPlan'; planName?: string; price: number; save: number; currency?: Currency }
-  | { kind: 'annual' }                                          // question only, no number
-  | { kind: 'recheck'; days: number };                          // schedule a re-check reminder
+  | { kind: 'annual' }                                                 // question only, no number
+  | { kind: 'recheck'; days: number }                                  // schedule a re-check reminder
+  | { kind: 'logUsage' }                                               // update last-used (low confidence)
+);
 
 type Verdict = {
   call: VerdictCall;
@@ -87,7 +89,8 @@ Start `score = 0`. Cons add to score (toward cancel), pros subtract (toward keep
 Each rule that fires also pushes a `Reason`.
 
 Usage / habits:
-- `sub.unused === true` → **+3**, con (`reason.unused`)
+- `sub.unused === true` → **+4**, con (`reason.unused`) — an explicit "I don't use
+  this" is the strongest signal and should land in *cancel* on its own.
 - else staleness from `lastUsed`:
   - ≥ 90 days → **+2**, con (`reason.staleLong`, params: days)
   - ≥ 30 days → **+1**, con (`reason.stale`, params: days)
@@ -112,9 +115,13 @@ Trial:
 ### Banding
 
 After scoring (and unless trial forced `review`):
-- `score >= 3` → **cancel**
-- `score >= 1` → **review**
-- `score <= 0` → **keep**
+- `score >= 4` → **cancel**
+- `score >= 2` → **review**
+- `score <= 1` → **keep**
+
+These thresholds are deliberately strict so that a single mild signal (one +1
+con) does not push a subscription into *review* — it stays *keep*. Must be
+validated against 5–10 representative real subscriptions via the unit tests.
 
 Confidence:
 - `low` when there is no usage signal at all (no `lastUsed`, not `unused`)
@@ -126,30 +133,38 @@ Confidence:
 Each lever is included only when genuinely applicable:
 
 - **split** — `isShareable(sub.name)` and (`!sub.splitWith || sub.splitWith <= 1`).
-  `share = splitShare(sub.price, 2)` shown as the per-person cost of a 2-way split
-  (a real number; the user can pick the real N later in edit). Suggested default ÷2.
+  `n` defaults to 2; `share = splitShare(sub.price, n)` is the real per-person cost.
+  Copy: "Розділити на N" (e.g. "Розділити на 2"). Tapping opens **edit**, where the
+  user picks the real number of people (2 / 3 / 4+) — the lever is the entry point,
+  the exact split is set in the form.
 - **cheaperPlan** — only when `getCatalogBrand(sub.name)` has a `plans` entry whose
   monthly-equivalent price (same currency as the sub) is strictly below the sub's
   current monthly-equivalent. `save = current − plan` (real delta), with `planName`.
   Omitted entirely when no such plan exists.
-- **annual** — `sub.cycle === 'monthly'`. No number, framed as a question:
-  "Перевір, чи є річний план — часто виходить дешевше."
+- **annual** — `sub.cycle === 'monthly'`. No number and **no fabricated social
+  proof**. Honest generic prompt framed as a question:
+  "Платиш щомісяця — річний план часто виходить дешевшим. Перевірити?"
 - **recheck** — included only when `call === 'review'`. Offers to schedule a
   reminder in 30 days to re-evaluate. Wired to `lib/notifications.ts`.
+- **logUsage** — included when `confidence === 'low'` (no usage data). "Оновити
+  дані" → opens **edit** so the user can set `lastUsed`, which then yields a more
+  confident verdict. This is the actionable counterpart to the honest
+  `reason.noUsageData` nudge.
 
 ## 4. UI — verdict card on the detail screen
 
-- A button labelled (working title) **«Що з цим робити?»** — honest, no "AI".
+- A button labelled **«Рекомендація Cancly»** — honest, branded, no "AI".
   Placed in the card stack on `app/subscription/[id].tsx` **just above the
   "How to cancel" card**, so a cancel verdict flows straight into the guide.
 - Tapping toggles an inline expand/collapse (`Spring`, matching the existing flat
   card styling — `GlassCard`/flat as currently rendered). No modal, no new route.
 - Card contents:
-  - **Headline call** with colour + icon:
-    - keep → `colors.positive` (green), icon e.g. `checkmark-circle`
-    - review → `colors.warn` (amber), icon e.g. `alert-circle`
-    - cancel → `colors.warn` stronger tone (a dedicated danger red may be added if
-      the amber doesn't read as distinct enough), icon e.g. `close-circle`
+  - **Headline call** with colour + icon (cancel must read as clearly redder than
+    review — amber vs red, not two ambers):
+    - keep → `colors.positive` (green `#34D399`), icon e.g. `checkmark-circle`
+    - review → `colors.warn` (amber `#E0A86B`), icon e.g. `alert-circle`
+    - cancel → a dedicated **danger red** (new local constant, e.g. `DANGER = '#F2655C'`
+      added to `lib/theme.ts`, since the palette has no red), icon e.g. `close-circle`
   - **One-line summary** keyed off `call` + `confidence`.
   - **2–4 evidence bullets** from `reasons`, each with its icon and tone colour.
   - **Lever chips** from `levers`, each with an icon:
@@ -157,12 +172,13 @@ Each lever is included only when genuinely applicable:
     - cheaperPlan → shows the real delta; informational (no destructive action)
     - annual → text question only
     - recheck → schedules the 30-day reminder via `lib/notifications.ts`
+    - logUsage → opens edit to set `lastUsed`
   - **cancel** verdict's primary action reuses the existing `onCancel` flow.
 
 ## 5. Home entry point
 
 - A small chip above the "Your subscriptions" section on `app/(tabs)/index.tsx`:
-  **«Рекомендації (N)»**, where N = count of subs whose verdict is `cancel` or
+  **«Рекомендації · N»**, where N = count of subs whose verdict is `cancel` or
   `review`. Hidden when N is 0.
 - Tapping opens a thin list screen (new route, e.g. `app/recommendations.tsx`)
   that runs `getVerdict` over all subscriptions, filters to `cancel`/`review`,
@@ -188,6 +204,8 @@ Each lever is included only when genuinely applicable:
 - Free-text chat and any LLM.
 - Competitor comparisons or any fabricated savings/statistics.
 - Acting on `suggestedAction` (one-tap downgrade/cancel) — field reserved only.
+- Batch actions on the recommendations list (e.g. "Скасувати всі" / apply all
+  cancellations) — a sensible v1.2+ follow-up, explicitly **not** v1.1.
 - Editing billing cadence on the user's behalf (we can't reschedule a provider).
 
 ## 8. Files touched
