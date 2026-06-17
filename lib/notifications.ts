@@ -5,6 +5,7 @@ import { getVerdict, type Verdict } from './advisor';
 import { cycleShort, money, parseISODate } from './format';
 import i18n from './i18n';
 import { getDefaultReminderDays } from './settings';
+import type { Currency } from './settings';
 import type { Subscription } from './types';
 
 const CHANNEL_ID = 'cancly-reminders';
@@ -89,22 +90,18 @@ export function reminderContent(sub: Subscription, verdict: Verdict): ReminderCo
   return { titleKey: 'notif.chargeTitle', bodyKey: 'notif.chargeBody', params: {} };
 }
 
-function reminderBody(sub: Subscription): { title: string; body: string } {
-  const price = money(sub.price, undefined, sub.currency);
-  const cycle = cycleShort(sub.cycle);
-  if (sub.isTrial) {
-    return {
-      title: i18n.t('notif.trialTitle', { name: sub.name }),
-      body: i18n.t('notif.trialBody', { price, cycle }),
-    };
-  }
-  return {
-    title: i18n.t('notif.chargeTitle', { name: sub.name }),
-    body: i18n.t('notif.chargeBody', { price, cycle }),
+function reminderBody(sub: Subscription, verdict: Verdict): { title: string; body: string } {
+  const { titleKey, bodyKey, params } = reminderContent(sub, verdict);
+  const merged = {
+    name: sub.name,
+    price: money(sub.price, undefined, sub.currency),
+    cycle: cycleShort(sub.cycle),
+    ...params,
   };
+  return { title: i18n.t(titleKey, merged), body: i18n.t(bodyKey, merged) };
 }
 
-export async function syncReminders(subs: Subscription[]): Promise<void> {
+export async function syncReminders(subs: Subscription[], base: Currency): Promise<void> {
   if (Platform.OS === 'web') return;
   const granted = permissionGranted || (await ensurePermissions());
   if (!granted) return;
@@ -114,9 +111,14 @@ export async function syncReminders(subs: Subscription[]): Promise<void> {
     for (const sub of subs) {
       const date = reminderDate(sub);
       if (!date) continue;
-      const { title, body } = reminderBody(sub);
+      const { title, body } = reminderBody(sub, getVerdict(sub, subs, base));
       await Notifications.scheduleNotificationAsync({
-        content: { title, body, ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null) },
+        content: {
+          title,
+          body,
+          data: { id: sub.id },
+          ...(Platform.OS === 'android' ? { channelId: CHANNEL_ID } : null),
+        },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date,

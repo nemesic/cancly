@@ -345,6 +345,13 @@
     "trialTitle": "{{name}} trial is about to end",
     "trialBody": "After the trial you'll be charged {{price}} {{cycle}}. Cancel if you don't need it.",
     "chargeTitle": "Upcoming charge — {{name}}",
-    "chargeBody": "{{price}} {{cycle}} coming up soon. Still using it?"
+    "chargeBody": "{{price}} {{cycle}} coming up soon. Still using it?",
+    "nudge": {
+      "title": "Still using {{name}}?",
+      "staleCancel": "{{price}} {{cycle}} charges soon, and you haven't opened it in {{days}} days. Cancel?",
+      "staleReview": "{{price}} {{cycle}} charges soon — {{days}} days since you last used it. Worth a look?",
+      "unused": "{{price}} {{cycle}} charges soon — you flagged this as unused. Cancel?",
+      "neutral": "{{price}} {{cycle}} charges soon — worth a quick review first."
+    }
   }
 }

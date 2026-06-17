@@ -11,6 +11,7 @@ import {
   saveCancellations,
   saveSubscriptions,
 } from '@/lib/storage';
+import { updateNextChargeWidget } from '@/widget/update';
 import type { Cancellation, Subscription } from '@/lib/types';
 
 export type SubscriptionInput = Omit<Subscription, 'id'>;
@@ -84,15 +85,20 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       setCancellations(cancels);
       setLoading(false);
       hydrated.current = true;
-      ensurePermissions().then(() => syncReminders(rolled));
+      ensurePermissions().then(() => syncReminders(rolled, base));
     })();
   }, []);
 
   useEffect(() => {
     if (!hydrated.current) return;
     saveSubscriptions(subscriptions);
-    syncReminders(subscriptions);
-  }, [subscriptions]);
+    syncReminders(subscriptions, base);
+  }, [subscriptions, base]);
+
+  useEffect(() => {
+    if (!hydrated.current) return;
+    updateNextChargeWidget(subscriptions, base);
+  }, [subscriptions, base]);
 
   useEffect(() => {
     if (!hydrated.current) return;
@@ -128,7 +134,10 @@ export function SubscriptionProvider({ children }: { children: React.ReactNode }
       yearlySpend: monthlySpend * 12,
       monthlySaved: cancellations.reduce((sum, c) => sum + c.monthlySaved, 0),
       add: (input) =>
-        setSubscriptions((prev) => [...prev, { ...input, id: newId() }]),
+        setSubscriptions((prev) => [
+          ...prev,
+          { ...input, id: newId(), addedAt: input.addedAt ?? toISODate(new Date()) },
+        ]),
       update,
       remove: (id) => {
         const index = subscriptions.findIndex((s) => s.id === id);
