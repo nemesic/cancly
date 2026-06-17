@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
+import * as Notifications from 'expo-notifications';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import { useFonts } from 'expo-font';
@@ -75,6 +76,18 @@ export default function RootLayout() {
 
 function Root() {
   const { colors } = useSettings();
+  const router = useRouter();
+
+  useEffect(() => {
+    function handle(response: Notifications.NotificationResponse | null) {
+      const id = response?.notification.request.content.data?.id;
+      if (typeof id === 'string' && id.length > 0) router.push(`/subscription/${id}`);
+    }
+    Notifications.getLastNotificationResponseAsync().then(handle);
+    const subscription = Notifications.addNotificationResponseReceivedListener(handle);
+    return () => subscription.remove();
+  }, [router]);
+
   return (
     <>
       <Stack
