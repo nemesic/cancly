@@ -21,6 +21,12 @@ export type Subscription = {
   priceHistory?: PriceChange[];
   currency?: Currency;
   splitWith?: number;
+  /** Names of the other people you split this with (you are implicit). */
+  sharedWith?: string[];
+  /** Needed abroad (VPN, transport, eSIM…) — shown in tourist mode. */
+  travel?: boolean;
+  /** When the subscription was first added — used to avoid nudging fresh adds. */
+  addedAt?: string;
 };
 
 export type Cancellation = {

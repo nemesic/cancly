@@ -1,5 +1,58 @@
 {
   "common": { "month": "Month", "year": "Year", "back": "Back", "none": "—" },
+  "advisor": {
+    "button": "Cancly recommendation",
+    "call": { "keep": "Worth keeping", "review": "Worth a review", "cancel": "Consider cancelling" },
+    "confidence": { "low": "Low confidence", "med": "Medium confidence", "high": "High confidence" },
+    "summary": {
+      "keep": "Looks like money well spent.",
+      "review": "A few things are worth a second look.",
+      "cancel": "Signs suggest this isn't earning its place."
+    },
+    "reason": {
+      "unused": "You marked this as unused",
+      "staleLong": "Not opened in {{days}} days",
+      "stale": "Not opened in {{days}} days",
+      "recentlyUsed": "Used {{days}} days ago",
+      "noUsageData": "No usage logged yet — add it for a sharper call",
+      "priceUp": "Price rose from {{from}} to {{to}}",
+      "fx": "Costs ~{{pct}}% more in your currency because {{currency}} moved",
+      "bigShare": "{{pct}}% of your monthly subscription spend",
+      "trialEnding": "Trial ends in {{days}} days — decide now"
+    },
+    "lever": {
+      "split": "Split it {{n}} ways · {{share}} each",
+      "cheaperPlan": "Cheaper plan: {{planName}} ({{price}}) — save {{save}}/mo",
+      "cheaperPlanNoName": "A cheaper plan exists ({{price}}) — save {{save}}/mo",
+      "annual": "Paying monthly — an annual plan is often cheaper. Check?",
+      "recheck": "Remind me to re-check in {{days}} days",
+      "logUsage": "Update usage data"
+    },
+    "recheckScheduled": "We'll remind you in {{days}} days",
+    "recheckTitle": "Still using {{name}}?",
+    "recheckBody": "Time to re-check whether {{name}} is worth keeping.",
+    "list": {
+      "title": "Recommendations",
+      "subtitle": "You could save {{amount}} this month",
+      "sectionCancel": "Cancel",
+      "sectionReview": "Review",
+      "footer": "Recommendations are based only on your data",
+      "empty": "Nothing to review — your subscriptions look healthy.",
+      "emptyTitle": "All good!",
+      "emptyBody": "No subscriptions worth cancelling or reviewing right now.",
+      "emptyPraise": "Nicely done 👏",
+      "emptyFootnote": "We'll keep checking your subscriptions automatically and let you know when something comes up."
+    },
+    "headline": { "cancel": "Cancel", "review": "Review" },
+    "chipShort": {
+      "split": "Split {{n}} ways",
+      "cheaperPlan": "Cheaper plan",
+      "annual": "Go annual",
+      "recheck": "Remind · {{days}}d",
+      "logUsage": "Update usage"
+    },
+    "chip": "Recommendations"
+  },
   "tabs": { "home": "Home", "calendar": "Calendar", "stats": "Stats", "savings": "Savings" },
   "home": {
     "tagline": "All your subscriptions in one place",
@@ -26,6 +79,11 @@
     "quickTitle": "Add your subscriptions",
     "quickSub": "Tap the ones you use — they're added all at once.",
     "addManually": "Add manually instead",
+    "touristBanner": "Tourist mode",
+    "touristBannerSub_one": "showing {{count}} subscription for abroad",
+    "touristBannerSub_other": "showing {{count}} subscriptions for abroad",
+    "touristOff": "Turn off",
+    "touristEmpty": "No subscriptions flagged as needed abroad yet. Open a subscription and turn on “Needed abroad”.",
     "add": "Add"
   },
   "calendar": {
@@ -36,6 +94,7 @@
     "chargesCount_one": "{{count}} charge",
     "chargesCount_other": "{{count}} charges",
     "thisMonth": "this month",
+    "heaviestDay": "Heaviest day",
     "onDay": "CHARGES · {{date}}",
     "noChargesDay": "No charges on this day.",
     "monthCharges": "CHARGES THIS MONTH",
@@ -76,6 +135,9 @@
     "shareMsg_other": "💸 I'm already saving {{year}} a year after cancelling {{count}} unused subscriptions. Counted with Cancly!",
     "potential": "Potential savings",
     "potentialSub": "if you cancel the flagged ones",
+    "sharedTitle": "Shared plans",
+    "sharedSub_one": "{{count}} split · you save {{saved}}/mo",
+    "sharedSub_other": "{{count}} split · you save {{saved}}/mo",
     "history": "CANCELLATION HISTORY",
     "cancelledOn": "cancelled {{date}}"
   },
@@ -89,6 +151,8 @@
     "remindValue": "{{count}}d before",
     "howTo": "How to cancel",
     "openCancelPage": "Open cancellation page",
+    "sharedWith": "Shared plan",
+    "sharedYouAnd": "You + {{names}}",
     "steps": [
       "Open the {{name}} account page in your browser or app",
       "Find “Cancel subscription” in the payment settings",
@@ -102,6 +166,13 @@
     "perDay": "≈ {{amount}} / day"
   },
   "form": {
+    "regional": {
+      "title": "Prices in other regions",
+      "asOf": "≈ as of {{month}} · verify with the provider",
+      "ua": "Ukraine",
+      "us": "United States",
+      "eu": "EU / Eurozone"
+    },
     "new": "New subscription",
     "edit": "Edit",
     "save": "Save",
@@ -113,6 +184,7 @@
     "cycleField": "BILLING CYCLE",
     "split": "SPLIT THE COST",
     "splitJustMe": "Just me",
+    "personName": "Person {{n}} — name (optional)",
     "splitPeople_one": "{{count}} person",
     "splitPeople_other": "{{count}} people",
     "splitShare": "Your share: {{amount}} / mo",
@@ -124,6 +196,8 @@
     "remindBefore": "REMIND BEFORE CHARGE",
     "trialTitle": "Free trial",
     "trialSub": "We'll remind you before the first charge",
+    "travelTitle": "Needed abroad",
+    "travelSub": "Show in tourist mode (VPN, transport, eSIM…)",
     "unusedTitle": "Not using it",
     "unusedSub": "Candidate to cancel",
     "usedToday": "Used it today",
@@ -158,6 +232,9 @@
     "export": "Export data",
     "exportCsv": "Export CSV (spreadsheet)",
     "exportPdf": "Annual PDF report",
+    "travel": "TRAVEL",
+    "touristTitle": "Tourist mode",
+    "touristSub": "Show only subscriptions needed abroad",
     "discover": "DISCOVER",
     "scanStatement": "Find subs in a bank statement",
     "wrapped": "Cancly Wrapped",
@@ -178,6 +255,11 @@
     "clearHistoryMsg": "This permanently removes all {{count}} saved-money records and resets your saved total. Your subscriptions are kept. This can't be undone.",
     "clearHistoryBtn": "Clear",
     "clearHistoryEmpty": "No history to clear yet.",
+    "backupFile": "Back up to file (iCloud / Drive)",
+    "restoreFile": "Restore from file",
+    "offlineNote": "Everything works offline. Your data stays on this device and is never sent anywhere.",
+    "storeSubs": "Apple / Google subscriptions",
+    "storeSubsHint": "Apple and Google don't let apps read your subscriptions. This opens the system list so you can add them manually.",
     "version": "Cancly · version {{version}}"
   },
   "onboarding": {
@@ -202,11 +284,20 @@
     "action": "Undo"
   },
   "currencyName": { "$": "dollar", "€": "euro", "₴": "hryvnia" },
+  "nudge": {
+    "label": "QUICK CHECK",
+    "q": "Still using “{{name}}”?",
+    "yes": "Yes, I use it",
+    "no": "Not really"
+  },
   "insight": {
     "label": "INSIGHT",
     "trialEnds": "“{{name}}” trial ends {{when}} — decide if it stays",
     "priceUp": "“{{name}}” got pricier: {{from}} → {{to}}",
     "fx": "“{{name}}” costs {{pct}}% more — the {{currency}} rose, not the price",
+    "clusterAhead_one": "{{count}} charge lands on {{date}} — {{amount}} that day",
+    "clusterAhead_other": "{{count}} charges land on {{date}} — {{amount}} that day",
+    "shareable": "“{{name}}” usually has a family plan — split it to pay less",
     "unused": "“{{name}}” is flagged “not using” — cancel to save {{amount}}/mo",
     "stale": "No activity on “{{name}}” for {{count}} days — still need it?",
     "spikeAhead": "{{month}} charges run higher than usual — {{amount}}",
@@ -280,11 +371,54 @@
     "inDays_one": "in {{count}} day",
     "inDays_other": "in {{count}} days"
   },
+  "level": {
+    "none": "Getting started",
+    "bronze": "Bronze",
+    "silver": "Silver",
+    "gold": "Gold",
+    "legend": "Cancly Legend",
+    "next": "{{amount}} to go for {{tier}}",
+    "maxed": "Top level reached — you're a Cancly Legend 👑"
+  },
+  "badge": {
+    "section": "BADGES",
+    "minimalist": { "name": "Minimalist" },
+    "cinephile": { "name": "Cinephile" },
+    "melomaniac": { "name": "Music lover" },
+    "saver": { "name": "Saver" },
+    "cleaner": { "name": "Cleaner" },
+    "splitter": { "name": "Family sharer" },
+    "trialHunter": { "name": "Trial hunter" }
+  },
+  "activity": {
+    "title": "Change history",
+    "eyebrow": "LAST 30 DAYS",
+    "recapSub_one": "Saved by cancelling {{count}} subscription this month",
+    "recapSub_other": "Saved by cancelling {{count}} subscriptions this month",
+    "recapSubNone": "No cancellations this month yet — but every change shows up here",
+    "timeline": "TIMELINE",
+    "empty": "Nothing here yet. When you cancel something, change a price, or add a subscription, it'll show up here.",
+    "cancelled": "{{name}} · cancelled",
+    "added": "{{name}} · added",
+    "priceUp": "{{name}} · price went up",
+    "priceDown": "{{name}} · price dropped"
+  },
   "notif": {
     "channelName": "Charge reminders",
     "trialTitle": "{{name}} trial is about to end",
     "trialBody": "After the trial you'll be charged {{price}} {{cycle}}. Cancel if you don't need it.",
     "chargeTitle": "Upcoming charge — {{name}}",
-    "chargeBody": "{{price}} {{cycle}} coming up soon. Still using it?"
+    "chargeBody": "{{price}} {{cycle}} coming up soon. Still using it?",
+    "nudge": {
+      "title": "Still using {{name}}?",
+      "staleCancel": "{{price}} {{cycle}} charges again — that's {{yearly}}/yr for something you haven't opened in {{days}} days 😶 Cancel?",
+      "staleReview": "{{price}} {{cycle}} charges again — {{yearly}}/yr, and {{days}} days since you last used it. Still need it?",
+      "unused": "{{price}} {{cycle}} charges again — {{yearly}}/yr for a sub you flagged as unused 😶 Cancel?",
+      "neutral": "{{price}} {{cycle}} charges again — {{yearly}}/yr. Worth a quick review first."
+    },
+    "action": {
+      "cancel": "Cancel",
+      "used": "Still using"
+    }
   }
 }

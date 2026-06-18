@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
-import { View, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
+import { View, Pressable, useWindowDimensions } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -91,14 +90,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
       pointerEvents="box-none"
       style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + BAR_H + 40 }}
     >
-      {
-}
-      <LinearGradient
-        pointerEvents="none"
-        colors={['transparent', colors.bg[2], colors.bg[2]]}
-        locations={[0, 0.6, 1]}
-        style={StyleSheet.absoluteFill}
-      />
       <View
         pointerEvents="box-none"
         style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 12, alignItems: 'center' }}

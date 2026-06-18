@@ -36,6 +36,9 @@ export const ACCENTS = [ACCENT];
 
 export const WARN = '#E0A86B';
 
+// Reserved for the advisor's "cancel" verdict only — kept distinct from WARN.
+export const DANGER = '#F2655C';
+
 export const RADIUS = { sm: 12, md: 16, lg: 22, xl: 28, pill: 30 };
 
 export interface Palette {
@@ -63,15 +66,15 @@ export function makePalette(resolvedMode: 'dark' | 'light', accent: string): Pal
   if (resolvedMode === 'light') {
     return {
       text: '#1A1023',
-      dim: '#6b6470',
-      faint: '#938c9c',
+      dim: '#5A5560',
+      faint: '#837C8C',
       glass: 'rgba(255,255,255,0.6)',
       glassStrong: 'rgba(255,255,255,0.82)',
       card: '#ffffff',
       cardStrong: '#f6f5f8',
-      border: 'rgba(26,16,35,0.08)',
+      border: 'rgba(26,16,35,0.12)',
       solid: '#f3f2f5',
-      bg: [shade(accent, 0.9), '#f3f2f5', '#ecebef'],
+      bg: [shade(accent, 0.9), '#f1f0f3', '#e8e7ec'],
       blurTint: 'light',
       accent,
       accentDeep: ACCENT_DEEP,
@@ -84,15 +87,15 @@ export function makePalette(resolvedMode: 'dark' | 'light', accent: string): Pal
   }
   return {
     text: '#F5F5F4',
-    dim: '#9B958A',
-    faint: '#6F6A60',
-    glass: 'rgba(255,255,255,0.05)',
-    glassStrong: 'rgba(255,255,255,0.08)',
-    card: '#1A1A18',
-    cardStrong: '#222220',
-    border: '#2A2A27',
-    solid: '#111110',
-    bg: ['#191917', '#111110', '#0D0D0C'],
+    dim: '#ABA59A',
+    faint: '#837E73',
+    glass: 'rgba(255,255,255,0.06)',
+    glassStrong: 'rgba(255,255,255,0.10)',
+    card: '#1C1C1A',
+    cardStrong: '#262624',
+    border: '#34332F',
+    solid: '#0E0E0D',
+    bg: ['#141412', '#0C0C0B', '#070706'],
     blurTint: 'dark',
     accent,
     accentDeep: ACCENT_DEEP,

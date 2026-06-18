@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { Screen } from '@/components/cancly/screen';
 import { GlassCard } from '@/components/cancly/glass-card';
-import { AccentButton } from '@/components/cancly/accent-button';
+import { AccentButton, GhostButton } from '@/components/cancly/accent-button';
 import { BrandLogo } from '@/components/cancly/brand-logo';
 import { QuickPickGrid } from '@/components/cancly/quick-pick-grid';
 import { Spring } from '@/components/cancly/spring';
@@ -19,32 +19,52 @@ import { useSubscriptions } from '@/hooks/use-subscriptions';
 import { FONT, TABULAR } from '@/lib/theme';
 import { getBrand } from '@/lib/brands';
 import { buildQuickPickInputs, resolveQuickPicks } from '@/lib/quick-picks';
-import { daysUntil, dueLabel, splitShare, toMonthly } from '@/lib/format';
+import { daysUntil, dueLabel, formatDate, splitShare, toMonthly } from '@/lib/format';
 import { convert } from '@/lib/rates';
-import { getTopInsight, type Insight } from '@/lib/insights';
+import { getReviewNudge, getTopInsight, type Insight } from '@/lib/insights';
+import { getVerdict } from '@/lib/advisor';
+import { hasRecentActivity } from '@/lib/activity';
+import type { Currency } from '@/lib/settings';
+
+const ALL_CURRENCIES: Currency[] = ['₴', '$', '€'];
+import type { Subscription } from '@/lib/types';
 
 type SortMode = 'date' | 'price' | 'name';
 const SORT_ORDER: SortMode[] = ['date', 'price', 'name'];
 const SORT_KEY: Record<SortMode, string> = { date: 'home.sortDate', price: 'home.sortPrice', name: 'home.sortName' };
 
 export default function HomeScreen() {
-  const { colors, openSettings, currency } = useSettings();
+  const { colors, openSettings, currency, touristMode, setTouristMode } = useSettings();
   const { t } = useTranslation();
   const money = useMoney();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { subscriptions, monthlySpend, yearlySpend, monthlySaved, loading, cancelAndSave, remove } = useSubscriptions();
+  const { subscriptions, cancellations, monthlySpend, yearlySpend, monthlySaved, loading, cancelAndSave, remove, markUsedToday, toggleUnused } =
+    useSubscriptions();
 
   const [sort, setSort] = useState<SortMode>('date');
 
+  const nudge = useMemo(() => getReviewNudge(subscriptions), [subscriptions]);
+  const showActivityDot = useMemo(() => hasRecentActivity(subscriptions, cancellations), [subscriptions, cancellations]);
+  const adviceCount = useMemo(
+    () => subscriptions.filter((s) => getVerdict(s, subscriptions, currency).call !== 'keep').length,
+    [subscriptions, currency]
+  );
+
+  // Tourist mode: only the subscriptions flagged as needed abroad.
+  const pool = useMemo(
+    () => (touristMode ? subscriptions.filter((s) => s.travel) : subscriptions),
+    [subscriptions, touristMode]
+  );
+
   const byDate = useMemo(
-    () => [...subscriptions].sort((a, b) => daysUntil(a.nextPayment) - daysUntil(b.nextPayment)),
-    [subscriptions]
+    () => [...pool].sort((a, b) => daysUntil(a.nextPayment) - daysUntil(b.nextPayment)),
+    [pool]
   );
 
   const sorted = useMemo(() => {
     if (sort === 'date') return byDate;
-    const arr = [...subscriptions];
+    const arr = [...pool];
     if (sort === 'price') {
       const m = (s: (typeof arr)[number]) =>
         convert(toMonthly(splitShare(s.price, s.splitWith), s.cycle), s.currency ?? currency, currency);
@@ -53,7 +73,7 @@ export default function HomeScreen() {
       arr.sort((a, b) => a.name.localeCompare(b.name));
     }
     return arr;
-  }, [subscriptions, byDate, sort, currency]);
+  }, [pool, byDate, sort, currency]);
 
   const nextUp = byDate[0];
   const nextDays = nextUp ? Math.max(0, daysUntil(nextUp.nextPayment)) : null;
@@ -77,6 +97,15 @@ export default function HomeScreen() {
     hour < 6 ? 'greetingNight' : hour < 12 ? 'greetingMorning' : hour < 18 ? 'greetingDay' : 'greetingEvening';
 
   const insight = useMemo(() => getTopInsight(subscriptions, currency), [subscriptions, currency]);
+
+  // Monthly total shown in the two other currencies at a glance (small).
+  const altSpend = useMemo(
+    () =>
+      ALL_CURRENCIES.filter((c) => c !== currency).map(
+        (c) => `${c}${Math.round(convert(monthlySpend, currency, c)).toLocaleString('en-US')}`
+      ),
+    [monthlySpend, currency]
+  );
 
   return (
     <Screen>
@@ -104,19 +133,60 @@ export default function HomeScreen() {
               style={{ height: 52, width: 176, resizeMode: 'contain', marginTop: 2, marginLeft: -4 }}
             />
           </View>
-          <Spring onPress={openSettings}>
-            <GlassCard radius={15}>
-              <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="settings-outline" size={21} color={colors.text} />
-              </View>
-            </GlassCard>
-          </Spring>
+
+          {/* action icons clustered together: notifications/activity · settings */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Spring onPress={() => router.push('/activity')}>
+              <GlassCard radius={15}>
+                <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="notifications-outline" size={21} color={colors.text} />
+                  {showActivityDot && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        right: 11,
+                        width: 9,
+                        height: 9,
+                        borderRadius: 5,
+                        backgroundColor: colors.accent,
+                        borderWidth: 1.5,
+                        borderColor: colors.bg[1],
+                      }}
+                    />
+                  )}
+                </View>
+              </GlassCard>
+            </Spring>
+            <Spring onPress={openSettings}>
+              <GlassCard radius={15}>
+                <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="settings-outline" size={21} color={colors.text} />
+                </View>
+              </GlassCard>
+            </Spring>
+          </View>
         </View>
 
         {isEmpty ? (
           <EmptyState onAdd={() => router.push('/form')} />
         ) : (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: insets.bottom + 110 }}>
+            {touristMode && (
+              <Spring haptic={false} onPress={() => setTouristMode(false)} style={{ marginHorizontal: 18, marginTop: 4, marginBottom: 8 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 13, borderRadius: 13, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent + '55' }}>
+                  <Ionicons name="airplane" size={16} color={colors.accent} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }}>{t('home.touristBanner')}</Text>
+                    <Text style={{ fontFamily: FONT.text500, fontSize: 11, color: colors.dim, marginTop: 1 }}>
+                      {t('home.touristBannerSub', { count: sorted.length })}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: FONT.text700, fontSize: 12, color: colors.accent }}>{t('home.touristOff')}</Text>
+                </View>
+              </Spring>
+            )}
+
             {/* HERO */}
             <View style={{ marginHorizontal: 18 }}>
               <GlassCard radius={13}>
@@ -141,6 +211,11 @@ export default function HomeScreen() {
                   <Text style={[{ fontFamily: FONT.text500, fontSize: 13, color: colors.faint, marginTop: 9 }, TABULAR]}>
                     {t('home.perYear', { amount: money(yearlySpend, 0) })}
                   </Text>
+                  {monthlySpend > 0 && (
+                    <Text style={[{ fontFamily: FONT.text500, fontSize: 12, color: colors.faint, marginTop: 3 }, TABULAR]}>
+                      ≈ {altSpend.join('  ·  ')}
+                    </Text>
+                  )}
 
                   <View style={{ flexDirection: 'row', marginTop: 20, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.border }}>
                     <Stat
@@ -161,9 +236,21 @@ export default function HomeScreen() {
             </View>
 
             {/* smart insight */}
-            {insight && (
+            {!touristMode && insight && (
               <View style={{ marginHorizontal: 18, marginTop: 12 }}>
                 <InsightCard insight={insight} />
+              </View>
+            )}
+
+            {/* "still using this?" nudge — on-device smart-cancellation check */}
+            {!touristMode && nudge && (
+              <View style={{ marginHorizontal: 18, marginTop: 12 }}>
+                <ReviewNudgeCard
+                  sub={nudge}
+                  onYes={() => markUsedToday(nudge.id)}
+                  onNo={() => toggleUnused(nudge.id)}
+                  onOpen={() => router.push({ pathname: '/subscription/[id]', params: { id: nudge.id } })}
+                />
               </View>
             )}
 
@@ -214,6 +301,20 @@ export default function HomeScreen() {
               </>
             )}
 
+            {/* advisor entry chip */}
+            {adviceCount > 0 ? (
+              <View style={{ paddingHorizontal: 24, paddingTop: 22 }}>
+                <Spring onPress={() => router.push('/recommendations')}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 30, backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.accent + '40' }}>
+                    <Ionicons name="sparkles-outline" size={15} color={colors.accent} />
+                    <Text style={{ fontFamily: FONT.text700, fontSize: 12.5, color: colors.accent }}>
+                      {t('advisor.chip')} · {adviceCount}
+                    </Text>
+                  </View>
+                </Spring>
+              </View>
+            ) : null}
+
             {/* list label */}
             <View
               style={{
@@ -221,7 +322,7 @@ export default function HomeScreen() {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 paddingHorizontal: 24,
-                paddingTop: 24,
+                paddingTop: adviceCount > 0 ? 14 : 24,
                 paddingBottom: 12,
               }}
             >
@@ -247,6 +348,16 @@ export default function HomeScreen() {
                   onDelete={() => remove(sub.id)}
                 />
               ))}
+              {touristMode && sorted.length === 0 && (
+                <GlassCard radius={18}>
+                  <View style={{ padding: 20, alignItems: 'center', gap: 8 }}>
+                    <Ionicons name="airplane-outline" size={26} color={colors.faint} />
+                    <Text style={{ fontFamily: FONT.text500, fontSize: 13, color: colors.dim, textAlign: 'center', lineHeight: 19 }}>
+                      {t('home.touristEmpty')}
+                    </Text>
+                  </View>
+                </GlassCard>
+              )}
             </View>
           </ScrollView>
         )}
@@ -336,6 +447,18 @@ function InsightCard({ insight }: { insight: Insight }) {
       });
       onPress = toDetail(insight.sub.id);
       break;
+    case 'clusterAhead':
+      msg = t('insight.clusterAhead', {
+        count: insight.count,
+        date: formatDate(insight.date),
+        amount: money(insight.total, 0),
+      });
+      onPress = () => router.push({ pathname: '/calendar', params: { focus: insight.date, k: String(Date.now()) } });
+      break;
+    case 'shareable':
+      msg = t('insight.shareable', { name: insight.sub.name });
+      onPress = () => router.push(`/form?id=${insight.sub.id}`);
+      break;
     case 'unused':
       msg = t('insight.unused', { name: insight.sub.name, amount: money(insight.monthly) });
       onPress = toDetail(insight.sub.id);
@@ -389,6 +512,54 @@ function InsightCard({ insight }: { insight: Insight }) {
   );
 }
 
+function ReviewNudgeCard({
+  sub,
+  onYes,
+  onNo,
+  onOpen,
+}: {
+  sub: Subscription;
+  onYes: () => void;
+  onNo: () => void;
+  onOpen: () => void;
+}) {
+  const { colors } = useSettings();
+  const { t } = useTranslation();
+  return (
+    <GlassCard radius={13} borderColor={colors.warn + '33'}>
+      <View style={{ padding: 14 }}>
+        <Spring haptic={false} onPress={onOpen}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <BrandLogo brand={getBrand(sub.name, sub.category)} size={40} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: FONT.text700, fontSize: 10, letterSpacing: 1.2, color: colors.warn }}>
+                {t('nudge.label')}
+              </Text>
+              <Text style={{ fontFamily: FONT.text600, fontSize: 13.5, color: colors.text, marginTop: 3, lineHeight: 18 }}>
+                {t('nudge.q', { name: sub.name })}
+              </Text>
+            </View>
+          </View>
+        </Spring>
+        <View style={{ flexDirection: 'row', gap: 9, marginTop: 13 }}>
+          <GhostButton icon="checkmark" label={t('nudge.yes')} onPress={onYes} paddingV={11} fontSize={13} radius={12} style={{ flex: 1 }} />
+          <AccentButton
+            color={colors.warn}
+            textColor="#1a0d08"
+            icon="flag"
+            label={t('nudge.no')}
+            onPress={onNo}
+            paddingV={11}
+            fontSize={13}
+            radius={12}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </View>
+    </GlassCard>
+  );
+}
+
 function Stat({ value, label, color, divider }: { value: string; label: string; color: string; divider?: boolean }) {
   const { colors } = useSettings();
   return (
@@ -428,25 +599,27 @@ function EmptyState({ onAdd }: { onAdd: () => void }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={{ paddingHorizontal: PAD, paddingTop: 2, paddingBottom: 14 }}>
+      <View style={{ paddingHorizontal: PAD, paddingTop: 2, paddingBottom: 16 }}>
         <Kicker label={t('home.emptyKicker')} />
-        <Text style={{ fontFamily: FONT.display700, fontSize: 24, color: colors.text, letterSpacing: -0.5, marginTop: 12, lineHeight: 29 }}>
+        <Text style={{ fontFamily: FONT.display700, fontSize: 28, color: colors.text, letterSpacing: -0.8, marginTop: 10, lineHeight: 33 }}>
           {t('home.quickTitle')}
         </Text>
-        <Text style={{ fontFamily: FONT.text500, fontSize: 13.5, color: colors.dim, marginTop: 6, lineHeight: 20 }}>
+        <Text style={{ fontFamily: FONT.text500, fontSize: 14, color: colors.dim, marginTop: 7, lineHeight: 20 }}>
           {t('home.quickSub')}
         </Text>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: insets.bottom + 130 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: PAD, paddingBottom: insets.bottom + (picked.size > 0 ? 170 : 120) }}>
         <QuickPickGrid items={items} picked={picked} onToggle={toggle} width={width - PAD * 2} />
-        <Pressable onPress={onAdd} hitSlop={8} style={{ alignItems: 'center', marginTop: 22 }}>
-          <Text style={{ fontFamily: FONT.text600, fontSize: 13.5, color: colors.accent }}>{t('home.addManually')}</Text>
-        </Pressable>
+        {picked.size === 0 && (
+          <Pressable onPress={onAdd} hitSlop={8} style={{ alignItems: 'center', marginTop: 22 }}>
+            <Text style={{ fontFamily: FONT.text600, fontSize: 13.5, color: colors.accent }}>{t('home.addManually')}</Text>
+          </Pressable>
+        )}
       </ScrollView>
 
       {picked.size > 0 && (
-        <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: insets.bottom + 14 }}>
+        <View style={{ position: 'absolute', left: PAD, right: PAD, bottom: insets.bottom + 108 }}>
           <AccentButton
             color={colors.accent}
             icon="checkmark"
@@ -475,24 +648,13 @@ function Kicker({ label }: { label: string }) {
   return (
     <Animated.View
       style={[
-        {
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 6,
-          marginTop: 22,
-          paddingVertical: 6,
-          paddingHorizontal: 13,
-          borderRadius: 20,
-          backgroundColor: colors.accentSoft,
-          borderWidth: 1,
-          borderColor: colors.accent + '40',
-        },
+        { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 18 },
         style,
       ]}
     >
       <Ionicons name="sparkles" size={13} color={colors.accent} />
-      <Text style={{ fontFamily: FONT.text700, fontSize: 11.5, letterSpacing: 0.6, color: colors.accent }}>
-        {label}
+      <Text style={{ fontFamily: FONT.text700, fontSize: 11, letterSpacing: 1.6, color: colors.accent }}>
+        {label.toUpperCase()}
       </Text>
     </Animated.View>
   );

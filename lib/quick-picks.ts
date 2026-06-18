@@ -1,6 +1,5 @@
-import { BRAND_CATALOG, getBrandPrice, type CatalogBrand } from './brands';
+import { BRAND_CATALOG, type CatalogBrand } from './brands';
 import { toISODate } from './format';
-import type { Currency } from './settings';
 import type { Subscription } from './types';
 
 type SubscriptionInput = Omit<Subscription, 'id'>;
@@ -32,9 +31,10 @@ export function resolveQuickPicks(): QuickPickItem[] {
 }
 
 /**
- * Build subscription inputs for the picked services. Prices/currency/cycle come
- * from the catalog (getBrandPrice — e.g. Megogo ₴199) so picks are realistic,
- * falling back to the listed USD price.
+ * Build subscription inputs for the picked services. Price/currency/cycle are
+ * only taken from a curated catalog plan (accurate UAH tariffs for UA services).
+ * Global services have no reliable price source, so they're added with price 0
+ * (left blank in the user's own currency) for the user to fill in.
  */
 export function buildQuickPickInputs(picked: Set<string>, reminderDays: number): SubscriptionInput[] {
   const next = new Date();
@@ -43,13 +43,13 @@ export function buildQuickPickInputs(picked: Set<string>, reminderDays: number):
 
   return resolveQuickPicks()
     .filter((p) => picked.has(p.brand.match))
-    .map(({ brand, price }) => {
-      const hint = getBrandPrice(brand.name);
+    .map(({ brand }) => {
+      const plan = brand.plans?.[0];
       return {
         name: brand.name,
-        price: hint?.price ?? price,
-        currency: (hint?.cur ?? '$') as Currency,
-        cycle: hint?.cycle ?? 'monthly',
+        price: plan?.price ?? 0,
+        currency: plan?.cur,
+        cycle: plan?.cycle ?? 'monthly',
         category: brand.category,
         nextPayment,
         reminderDays,

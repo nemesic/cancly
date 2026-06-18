@@ -18,8 +18,8 @@ import { useSettings, useMoney } from '@/hooks/use-settings';
 import { useSubscriptions } from '@/hooks/use-subscriptions';
 import { FONT, TABULAR } from '@/lib/theme';
 import { CATEGORIES } from '@/lib/categories';
-import { getBrand, getBrandPrice, searchBrands, type CatalogBrand } from '@/lib/brands';
-import { cycleWord, formatDate, parseISODate, toISODate } from '@/lib/format';
+import { getBrand, getBrandPriceForRegion, regionForCurrency, getRegionalPrices, searchBrands, PRICES_AS_OF, type CatalogBrand, type RegionalPrice, type Region } from '@/lib/brands';
+import { cycleShort, cycleWord, formatDate, formatMonthYear, parseISODate, toISODate } from '@/lib/format';
 import type { Currency } from '@/lib/settings';
 import type { Cycle } from '@/lib/types';
 
@@ -51,17 +51,21 @@ export default function FormScreen() {
   const isEdit = !!existing;
 
   const [name, setName] = useState(existing?.name ?? '');
-  const [price, setPrice] = useState(existing ? String(existing.price) : '');
+  const [price, setPrice] = useState(existing && existing.price > 0 ? String(existing.price) : '');
   const [cur, setCur] = useState<Currency>(existing?.currency ?? currency);
   const [splitWith, setSplitWith] = useState(existing?.splitWith ?? 1);
+  const [names, setNames] = useState<string[]>(existing?.sharedWith ?? []);
+  const setNameAt = (i: number, v: string) => setNames((prev) => { const next = [...prev]; next[i] = v; return next; });
   const [cycle, setCycle] = useState<Cycle>(existing?.cycle ?? 'monthly');
   const [category, setCategory] = useState(existing?.category ?? CATEGORIES[0].id);
   const [date, setDate] = useState<Date>(existing ? parseISODate(existing.nextPayment) : defaultNextDate());
   const [isTrial, setIsTrial] = useState(existing?.isTrial ?? false);
   const [unused, setUnused] = useState(existing?.unused ?? false);
+  const [travel, setTravel] = useState(existing?.travel ?? false);
   const [reminderDays, setReminderDays] = useState(existing?.reminderDays ?? defaultReminder);
   const [showPicker, setShowPicker] = useState(false);
   const [showSuggest, setShowSuggest] = useState(false);
+  const [showRegions, setShowRegions] = useState(false);
 
   const priceNum = parseFloat(price.replace(',', '.'));
   const previewPrice = Number.isFinite(priceNum) ? priceNum : 0;
@@ -69,11 +73,16 @@ export default function FormScreen() {
   const suggestions = useMemo(() => searchBrands(name), [name]);
   const exactMatch = suggestions.length === 1 && suggestions[0].name.toLowerCase() === name.trim().toLowerCase();
   const showSuggestions = showSuggest && suggestions.length > 0 && !exactMatch;
+  const regional = useMemo(() => getRegionalPrices(name), [name]);
+  const pricesAsOf = useMemo(() => {
+    const [py, pm] = PRICES_AS_OF.split('-').map(Number);
+    return formatMonthYear(py, pm - 1);
+  }, []);
 
   function pickBrand(b: CatalogBrand) {
     setName(b.name);
     setCategory(b.category);
-    const hint = getBrandPrice(b.name);
+    const hint = getBrandPriceForRegion(b.name, regionForCurrency(cur));
     if (hint && !price.trim()) {
       setPrice(String(hint.price));
       setCur(hint.cur);
@@ -93,16 +102,20 @@ export default function FormScreen() {
       Alert.alert(t('form.alertPriceTitle'), t('form.alertPriceMsg'));
       return;
     }
+    const sharedNames =
+      splitWith > 1 ? names.slice(0, splitWith - 1).map((s) => s.trim()).filter(Boolean) : [];
     const payload = {
       name: trimmed,
       price: priceNum,
       currency: cur,
       splitWith: splitWith > 1 ? splitWith : undefined,
+      sharedWith: sharedNames.length ? sharedNames : undefined,
       cycle,
       category,
       nextPayment: toISODate(date),
       isTrial,
       unused,
+      travel,
       reminderDays,
       lastUsed: existing?.lastUsed,
     };
@@ -245,6 +258,41 @@ export default function FormScreen() {
               </View>
             </Field>
 
+            {regional.length > 0 && (
+              <View style={{ marginTop: 10 }}>
+                <Spring onPress={() => setShowRegions((v) => !v)}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                    <Ionicons name="earth-outline" size={15} color={colors.accent} />
+                    <Text style={{ fontFamily: FONT.text600, fontSize: 12.5, color: colors.accent }}>
+                      {t('form.regional.title')}
+                    </Text>
+                    <Ionicons name={showRegions ? 'chevron-up' : 'chevron-down'} size={14} color={colors.accent} />
+                  </View>
+                </Spring>
+
+                {showRegions && (
+                  <View style={{ marginTop: 10, gap: 8 }}>
+                    {regional.map((r: RegionalPrice) => (
+                      <Spring key={r.region} onPress={() => { setPrice(String(r.price)); setCur(r.cur); setCycle(r.cycle); }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, backgroundColor: colors.glass, borderWidth: 1, borderColor: colors.border }}>
+                          <Text style={{ fontSize: 16 }}>{REGION_META[r.region].flag}</Text>
+                          <Text style={{ flex: 1, fontFamily: FONT.text600, fontSize: 13, color: colors.text }}>
+                            {t(REGION_META[r.region].key)}
+                          </Text>
+                          <Text style={[{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }, TABULAR]}>
+                            {money(r.price, 2, r.cur)} {cycleShort(r.cycle)}
+                          </Text>
+                        </View>
+                      </Spring>
+                    ))}
+                    <Text style={{ fontFamily: FONT.text500, fontSize: 11, color: colors.faint, marginTop: 2 }}>
+                      {t('form.regional.asOf', { month: pricesAsOf })}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            )}
+
             {Platform.OS === 'ios' && (
               <InputAccessoryView nativeID={PRICE_ACCESSORY_ID}>
                 <View
@@ -287,6 +335,23 @@ export default function FormScreen() {
                   <StepBtn icon="add" disabled={splitWith >= 10} onPress={() => setSplitWith((n) => Math.min(10, n + 1))} />
                 </View>
               </View>
+
+              {splitWith > 1 && (
+                <View style={{ marginTop: 14, gap: 9 }}>
+                  {Array.from({ length: splitWith - 1 }, (_, i) => (
+                    <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                      <Ionicons name="person-outline" size={15} color={colors.faint} />
+                      <TextInput
+                        value={names[i] ?? ''}
+                        onChangeText={(v) => setNameAt(i, v)}
+                        placeholder={t('form.personName', { n: i + 1 })}
+                        placeholderTextColor={colors.faint}
+                        style={{ flex: 1, fontFamily: FONT.text500, fontSize: 14, color: colors.text, borderBottomWidth: 1, borderBottomColor: colors.border, paddingVertical: 5 }}
+                      />
+                    </View>
+                  ))}
+                </View>
+              )}
             </Field>
 
             <View style={{ height: 18 }} />
@@ -334,6 +399,16 @@ export default function FormScreen() {
               subtitle={t('form.trialSub')}
               value={isTrial}
               onChange={setIsTrial}
+            />
+
+            <View style={{ height: 12 }} />
+            <ToggleRow
+              icon="airplane-outline"
+              color={colors.accent}
+              title={t('form.travelTitle')}
+              subtitle={t('form.travelSub')}
+              value={travel}
+              onChange={setTravel}
             />
 
             {isEdit && (
@@ -387,6 +462,12 @@ function defaultNextDate(): Date {
   d.setMonth(d.getMonth() + 1);
   return d;
 }
+
+const REGION_META: Record<Region, { flag: string; key: string }> = {
+  UA: { flag: '🇺🇦', key: 'form.regional.ua' },
+  US: { flag: '🇺🇸', key: 'form.regional.us' },
+  EU: { flag: '🇪🇺', key: 'form.regional.eu' },
+};
 
 function StepBtn({ icon, disabled, onPress }: { icon: keyof typeof Ionicons.glyphMap; disabled?: boolean; onPress: () => void }) {
   const { colors } = useSettings();

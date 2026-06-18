@@ -148,7 +148,6 @@ export function SubscriptionCard({ sub, onPress, onEdit, onCancel, onDelete }: P
       </GlassCard>
   );
 
-  // No swipe actions → a simple springy press is enough.
   if (!onEdit && !onCancel && !onDelete) {
     return <Spring onPress={handlePress} haptic={false}>{content}</Spring>;
   }

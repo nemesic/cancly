@@ -10,6 +10,8 @@ export type Settings = {
   currency: Currency;
   reminderDays: number;
   notifications: boolean;
+  /** Tourist mode: show only subscriptions flagged as needed abroad. */
+  touristMode: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -18,6 +20,7 @@ export const DEFAULT_SETTINGS: Settings = {
   currency: '$',
   reminderDays: 3,
   notifications: true,
+  touristMode: false,
 };
 
 const KEY = 'cancly.settings.v1';

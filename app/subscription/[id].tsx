@@ -1,4 +1,5 @@
-import { View, Text, ScrollView, Alert, Linking } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, Alert, Linking, findNodeHandle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -18,14 +19,17 @@ import { getCancelGuide } from '@/lib/cancel-guides';
 import { type Language } from '@/lib/i18n';
 import { cycleShort, cycleWord, daysUntil, dueLabel, formatDate, splitShare, toMonthly } from '@/lib/format';
 import { convert } from '@/lib/rates';
+import { getVerdict, type Lever } from '@/lib/advisor';
+import VerdictCard from '@/components/cancly/verdict-card';
+import { scheduleRecheck } from '@/lib/notifications';
 
 export default function DetailScreen() {
   const { colors, currency: base } = useSettings();
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { getById, cancelAndSave } = useSubscriptions();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
+  const { getById, cancelAndSave, subscriptions } = useSubscriptions();
 
   const sub = id ? getById(id) : undefined;
 
@@ -40,6 +44,56 @@ export default function DetailScreen() {
         </SafeAreaView>
       </Screen>
     );
+  }
+
+  const [showVerdict, setShowVerdict] = useState(false);
+  const verdict = getVerdict(sub, subscriptions, base);
+
+  // Deep-link from the "Cancel" notification action → scroll to + briefly
+  // highlight the how-to-cancel section so the user lands right on the steps.
+  const scrollRef = useRef<ScrollView>(null);
+  const cancelRef = useRef<View>(null);
+  const [highlightCancel, setHighlightCancel] = useState(false);
+
+  useEffect(() => {
+    if (focus !== 'cancel') return;
+    const timer = setTimeout(() => {
+      const node = scrollRef.current;
+      const target = cancelRef.current;
+      const handle = node ? findNodeHandle(node) : null;
+      if (node && target && handle != null) {
+        target.measureLayout(
+          handle,
+          (_x, y) => node.scrollTo({ y: Math.max(0, y - 16), animated: true }),
+          () => {}
+        );
+      }
+      setHighlightCancel(true);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [focus]);
+
+  useEffect(() => {
+    if (!highlightCancel) return;
+    const t = setTimeout(() => setHighlightCancel(false), 2400);
+    return () => clearTimeout(t);
+  }, [highlightCancel]);
+
+  function onLever(lever: Lever) {
+    switch (lever.kind) {
+      case 'split':
+      case 'logUsage':
+        router.push(`/form?id=${sub!.id}`);
+        break;
+      case 'recheck':
+        scheduleRecheck(sub!, lever.days);
+        Alert.alert(t('advisor.recheckScheduled', { days: lever.days }));
+        break;
+      case 'cheaperPlan':
+      case 'annual':
+        // informational only — no destructive action
+        break;
+    }
   }
 
   const cat = getCategory(sub.category);
@@ -94,7 +148,7 @@ export default function DetailScreen() {
           </Spring>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', paddingTop: 8, paddingHorizontal: 22 }}>
             <BrandLogo brand={getBrand(sub.name, sub.category)} size={78} />
             <Text style={{ fontFamily: FONT.display700, fontSize: 24, color: colors.text, marginTop: 14, letterSpacing: -0.4 }}>
@@ -160,7 +214,45 @@ export default function DetailScreen() {
               </View>
             ) : null}
 
+            {sub.sharedWith && sub.sharedWith.length > 0 ? (
+              <GlassCard radius={20}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="people" size={18} color={colors.accent} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }}>{t('detail.sharedWith')}</Text>
+                    <Text style={{ fontFamily: FONT.text500, fontSize: 12.5, color: colors.dim, marginTop: 2 }}>
+                      {t('detail.sharedYouAnd', { names: sub.sharedWith.join(', ') })}
+                    </Text>
+                  </View>
+                </View>
+              </GlassCard>
+            ) : null}
+
+            {/* Cancly recommendation */}
+            <Spring onPress={() => setShowVerdict((v) => !v)}>
+              <GlassCard radius={20}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 11, padding: 16 }}>
+                  <View style={{ width: 36, height: 36, borderRadius: 11, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                    <Ionicons name="sparkles-outline" size={18} color={colors.accent} />
+                  </View>
+                  <Text style={{ flex: 1, fontFamily: FONT.text700, fontSize: 13.5, color: colors.text }}>
+                    {t('advisor.button')}
+                  </Text>
+                  <Ionicons name={showVerdict ? 'chevron-up' : 'chevron-down'} size={18} color={colors.faint} />
+                </View>
+              </GlassCard>
+            </Spring>
+
+            {showVerdict ? <VerdictCard verdict={verdict} sub={sub} onLever={onLever} /> : null}
+
             {/* how to cancel */}
+            <View
+              ref={cancelRef}
+              collapsable={false}
+              style={highlightCancel ? { borderRadius: 24, borderWidth: 1.5, borderColor: colors.accent } : undefined}
+            >
             <GlassCard radius={24} intensity={24}>
               <View style={{ padding: 20 }}>
                 <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text, marginBottom: 16 }}>{t('detail.howTo')}</Text>
@@ -198,6 +290,7 @@ export default function DetailScreen() {
                 ) : null}
               </View>
             </GlassCard>
+            </View>
 
             {/* price history */}
             {sub.priceHistory && sub.priceHistory.length > 0 && (
