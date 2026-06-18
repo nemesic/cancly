@@ -1,5 +1,5 @@
 import * as Notifications from 'expo-notifications';
-import { reminderContent, scheduleRecheck } from './notifications';
+import { annualCost, reminderContent, scheduleRecheck } from './notifications';
 import { getVerdict } from './advisor';
 import type { Subscription } from './types';
 
@@ -9,6 +9,7 @@ jest.mock('expo-notifications', () => ({
   getPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   requestPermissionsAsync: jest.fn(async () => ({ status: 'granted' })),
   setNotificationChannelAsync: jest.fn(async () => {}),
+  setNotificationCategoryAsync: jest.fn(async () => {}),
   scheduleNotificationAsync: jest.fn(async () => 'id'),
   cancelAllScheduledNotificationsAsync: jest.fn(async () => {}),
   AndroidImportance: { HIGH: 4 },
@@ -72,6 +73,12 @@ test('review + stale → staleReview body with days', () => {
   const c = reminderContent(s, v);
   expect(c.bodyKey).toBe('notif.nudge.staleReview');
   expect(Number(c.params.days)).toBeGreaterThanOrEqual(90);
+});
+
+test('annualCost annualizes the recurring price (the honest punch number)', () => {
+  // $10/mo → $120/yr; $90/yr stays; weekly annualizes via toMonthly*12.
+  expect(annualCost(rsub({ price: 10, cycle: 'monthly', currency: '$' as any }))).toBe('$120');
+  expect(annualCost(rsub({ price: 90, cycle: 'yearly', currency: '$' as any }))).toBe('$90');
 });
 
 test('review with no usage signal (price-only) → neutral body, no days', () => {

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View, Text, ScrollView, Alert, Linking } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { View, Text, ScrollView, Alert, Linking, findNodeHandle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -28,7 +28,7 @@ export default function DetailScreen() {
   const { t, i18n } = useTranslation();
   const money = useMoney();
   const router = useRouter();
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, focus } = useLocalSearchParams<{ id: string; focus?: string }>();
   const { getById, cancelAndSave, subscriptions } = useSubscriptions();
 
   const sub = id ? getById(id) : undefined;
@@ -48,6 +48,36 @@ export default function DetailScreen() {
 
   const [showVerdict, setShowVerdict] = useState(false);
   const verdict = getVerdict(sub, subscriptions, base);
+
+  // Deep-link from the "Cancel" notification action → scroll to + briefly
+  // highlight the how-to-cancel section so the user lands right on the steps.
+  const scrollRef = useRef<ScrollView>(null);
+  const cancelRef = useRef<View>(null);
+  const [highlightCancel, setHighlightCancel] = useState(false);
+
+  useEffect(() => {
+    if (focus !== 'cancel') return;
+    const timer = setTimeout(() => {
+      const node = scrollRef.current;
+      const target = cancelRef.current;
+      const handle = node ? findNodeHandle(node) : null;
+      if (node && target && handle != null) {
+        target.measureLayout(
+          handle,
+          (_x, y) => node.scrollTo({ y: Math.max(0, y - 16), animated: true }),
+          () => {}
+        );
+      }
+      setHighlightCancel(true);
+    }, 350);
+    return () => clearTimeout(timer);
+  }, [focus]);
+
+  useEffect(() => {
+    if (!highlightCancel) return;
+    const t = setTimeout(() => setHighlightCancel(false), 2400);
+    return () => clearTimeout(t);
+  }, [highlightCancel]);
 
   function onLever(lever: Lever) {
     switch (lever.kind) {
@@ -118,7 +148,7 @@ export default function DetailScreen() {
           </Spring>
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
+        <ScrollView ref={scrollRef} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
           <View style={{ alignItems: 'center', paddingTop: 8, paddingHorizontal: 22 }}>
             <BrandLogo brand={getBrand(sub.name, sub.category)} size={78} />
             <Text style={{ fontFamily: FONT.display700, fontSize: 24, color: colors.text, marginTop: 14, letterSpacing: -0.4 }}>
@@ -218,6 +248,11 @@ export default function DetailScreen() {
             {showVerdict ? <VerdictCard verdict={verdict} sub={sub} onLever={onLever} /> : null}
 
             {/* how to cancel */}
+            <View
+              ref={cancelRef}
+              collapsable={false}
+              style={highlightCancel ? { borderRadius: 24, borderWidth: 1.5, borderColor: colors.accent } : undefined}
+            >
             <GlassCard radius={24} intensity={24}>
               <View style={{ padding: 20 }}>
                 <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text, marginBottom: 16 }}>{t('detail.howTo')}</Text>
@@ -255,6 +290,7 @@ export default function DetailScreen() {
                 ) : null}
               </View>
             </GlassCard>
+            </View>
 
             {/* price history */}
             {sub.priceHistory && sub.priceHistory.length > 0 && (

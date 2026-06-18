@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, ScrollView, Animated, Pressable, StyleSheet, Share, Modal, TextInput, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, ScrollView, Animated, Pressable, StyleSheet, Share, Modal, TextInput, Alert, KeyboardAvoidingView, Platform, Linking } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import * as Print from 'expo-print';
 import { shareAsync } from 'expo-sharing';
+import { File, Paths } from 'expo-file-system';
+import * as DocumentPicker from 'expo-document-picker';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 
@@ -112,6 +114,16 @@ export function SettingsPanel() {
     );
   }
 
+  // Apple/Google can't expose a user's third-party subscriptions to us, so we
+  // open the OS subscriptions screen where the user can see and re-enter them.
+  function onOpenStoreSubs() {
+    const url =
+      Platform.OS === 'ios'
+        ? 'https://apps.apple.com/account/subscriptions'
+        : 'https://play.google.com/store/account/subscriptions';
+    Linking.openURL(url).catch(() => {});
+  }
+
   function onImport() {
     const data = parseBackup(importText);
     if (!data) {
@@ -122,6 +134,39 @@ export function SettingsPanel() {
     setImportOpen(false);
     setImportText('');
     Alert.alert(t('settings.importOkTitle'), t('settings.importOkMsg'));
+  }
+
+  // Write a JSON backup to a real file and hand it to the OS share sheet, which
+  // includes "Save to Files" (→ iCloud Drive on iOS) and "Save to Drive" on
+  // Android. No custom backend — the cloud provider is the user's own.
+  async function onBackupFile() {
+    const payload = { app: 'cancly', version: 1, exportedAt: new Date().toISOString(), subscriptions, cancellations };
+    try {
+      const file = new File(Paths.cache, `cancly-backup-${new Date().toISOString().slice(0, 10)}.json`);
+      file.create({ overwrite: true });
+      file.write(JSON.stringify(payload, null, 2));
+      await shareAsync(file.uri, { mimeType: 'application/json', UTI: 'public.json' });
+    } catch {
+    }
+  }
+
+  async function onRestoreFile() {
+    try {
+      const res = await DocumentPicker.getDocumentAsync({
+        type: ['application/json', 'text/csv', 'text/comma-separated-values', 'public.json', 'public.text'],
+        copyToCacheDirectory: true,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const text = await new File(res.assets[0].uri).text();
+      const data = parseBackup(text);
+      if (!data) {
+        Alert.alert(t('settings.importErrTitle'), t('settings.importErrMsg'));
+        return;
+      }
+      replaceAll(data.subs, data.cancels);
+      Alert.alert(t('settings.importOkTitle'), t('settings.importOkMsg'));
+    } catch {
+    }
   }
 
   useEffect(() => {
@@ -294,6 +339,44 @@ export function SettingsPanel() {
 
           <Divider />
 
+          <Section icon="airplane-outline" title={t('settings.travel')}>
+            <Spring
+              onPress={() => s.setTouristMode(!s.touristMode)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 12,
+                padding: 15,
+                borderRadius: 12,
+                backgroundColor: colors.cardStrong,
+                borderWidth: 1,
+                borderColor: s.touristMode ? colors.accent + '55' : colors.border,
+              }}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontFamily: FONT.text700, fontSize: 14, color: colors.text }}>{t('settings.touristTitle')}</Text>
+                <Text style={{ fontFamily: FONT.text500, fontSize: 11, color: colors.dim }}>{t('settings.touristSub')}</Text>
+              </View>
+              <View
+                style={{
+                  width: 46,
+                  height: 27,
+                  borderRadius: 16,
+                  padding: 3,
+                  backgroundColor: s.touristMode ? colors.accent : colors.glassStrong,
+                  borderWidth: s.touristMode ? 0 : 1,
+                  borderColor: colors.border,
+                  alignItems: s.touristMode ? 'flex-end' : 'flex-start',
+                  justifyContent: 'center',
+                }}
+              >
+                <View style={{ width: 21, height: 21, borderRadius: 11, backgroundColor: s.touristMode ? colors.onAccent : colors.dim }} />
+              </View>
+            </Spring>
+          </Section>
+
+          <Divider />
+
           <Section icon="sparkles-outline" title={t('settings.discover')}>
             <View style={{ gap: 10 }}>
               <DataRow
@@ -312,6 +395,10 @@ export function SettingsPanel() {
                   router.push('/wrapped');
                 }}
               />
+              <DataRow icon="card-outline" label={t('settings.storeSubs')} onPress={onOpenStoreSubs} />
+              <Text style={{ fontFamily: FONT.text500, fontSize: 11, color: colors.faint, lineHeight: 15, marginLeft: 2 }}>
+                {t('settings.storeSubsHint')}
+              </Text>
             </View>
           </Section>
 
@@ -319,6 +406,8 @@ export function SettingsPanel() {
 
           <Section icon="server-outline" title={t('settings.data')}>
             <View style={{ gap: 10 }}>
+              <DataRow icon="cloud-upload-outline" label={t('settings.backupFile')} onPress={onBackupFile} />
+              <DataRow icon="cloud-download-outline" label={t('settings.restoreFile')} onPress={onRestoreFile} />
               <DataRow icon="share-outline" label={t('settings.export')} onPress={onExport} />
               <DataRow icon="grid-outline" label={t('settings.exportCsv')} onPress={onExportCsv} />
               <DataRow icon="document-text-outline" label={t('settings.exportPdf')} onPress={onExportPdf} />
@@ -330,6 +419,14 @@ export function SettingsPanel() {
                 danger
                 muted={cancellations.length === 0}
               />
+            </View>
+
+            {/* explicit, honest offline reassurance */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14, paddingHorizontal: 4 }}>
+              <Ionicons name="cloud-offline-outline" size={14} color={colors.positive} />
+              <Text style={{ flex: 1, fontFamily: FONT.text500, fontSize: 11.5, color: colors.dim, lineHeight: 16 }}>
+                {t('settings.offlineNote')}
+              </Text>
             </View>
           </Section>
 

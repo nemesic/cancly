@@ -31,7 +31,26 @@
     "recheckScheduled": "We'll remind you in {{days}} days",
     "recheckTitle": "Still using {{name}}?",
     "recheckBody": "Time to re-check whether {{name}} is worth keeping.",
-    "list": { "title": "Recommendations", "empty": "Nothing to review — your subscriptions look healthy." },
+    "list": {
+      "title": "Recommendations",
+      "subtitle": "You could save {{amount}} this month",
+      "sectionCancel": "Cancel",
+      "sectionReview": "Review",
+      "footer": "Recommendations are based only on your data",
+      "empty": "Nothing to review — your subscriptions look healthy.",
+      "emptyTitle": "All good!",
+      "emptyBody": "No subscriptions worth cancelling or reviewing right now.",
+      "emptyPraise": "Nicely done 👏",
+      "emptyFootnote": "We'll keep checking your subscriptions automatically and let you know when something comes up."
+    },
+    "headline": { "cancel": "Cancel", "review": "Review" },
+    "chipShort": {
+      "split": "Split {{n}} ways",
+      "cheaperPlan": "Cheaper plan",
+      "annual": "Go annual",
+      "recheck": "Remind · {{days}}d",
+      "logUsage": "Update usage"
+    },
     "chip": "Recommendations"
   },
   "tabs": { "home": "Home", "calendar": "Calendar", "stats": "Stats", "savings": "Savings" },
@@ -236,6 +255,11 @@
     "clearHistoryMsg": "This permanently removes all {{count}} saved-money records and resets your saved total. Your subscriptions are kept. This can't be undone.",
     "clearHistoryBtn": "Clear",
     "clearHistoryEmpty": "No history to clear yet.",
+    "backupFile": "Back up to file (iCloud / Drive)",
+    "restoreFile": "Restore from file",
+    "offlineNote": "Everything works offline. Your data stays on this device and is never sent anywhere.",
+    "storeSubs": "Apple / Google subscriptions",
+    "storeSubsHint": "Apple and Google don't let apps read your subscriptions. This opens the system list so you can add them manually.",
     "version": "Cancly · version {{version}}"
   },
   "onboarding": {
@@ -347,6 +371,38 @@
     "inDays_one": "in {{count}} day",
     "inDays_other": "in {{count}} days"
   },
+  "level": {
+    "none": "Getting started",
+    "bronze": "Bronze",
+    "silver": "Silver",
+    "gold": "Gold",
+    "legend": "Cancly Legend",
+    "next": "{{amount}} to go for {{tier}}",
+    "maxed": "Top level reached — you're a Cancly Legend 👑"
+  },
+  "badge": {
+    "section": "BADGES",
+    "minimalist": { "name": "Minimalist" },
+    "cinephile": { "name": "Cinephile" },
+    "melomaniac": { "name": "Music lover" },
+    "saver": { "name": "Saver" },
+    "cleaner": { "name": "Cleaner" },
+    "splitter": { "name": "Family sharer" },
+    "trialHunter": { "name": "Trial hunter" }
+  },
+  "activity": {
+    "title": "Change history",
+    "eyebrow": "LAST 30 DAYS",
+    "recapSub_one": "Saved by cancelling {{count}} subscription this month",
+    "recapSub_other": "Saved by cancelling {{count}} subscriptions this month",
+    "recapSubNone": "No cancellations this month yet — but every change shows up here",
+    "timeline": "TIMELINE",
+    "empty": "Nothing here yet. When you cancel something, change a price, or add a subscription, it'll show up here.",
+    "cancelled": "{{name}} · cancelled",
+    "added": "{{name}} · added",
+    "priceUp": "{{name}} · price went up",
+    "priceDown": "{{name}} · price dropped"
+  },
   "notif": {
     "channelName": "Charge reminders",
     "trialTitle": "{{name}} trial is about to end",
@@ -355,10 +411,14 @@
     "chargeBody": "{{price}} {{cycle}} coming up soon. Still using it?",
     "nudge": {
       "title": "Still using {{name}}?",
-      "staleCancel": "{{price}} {{cycle}} charges soon, and you haven't opened it in {{days}} days. Cancel?",
-      "staleReview": "{{price}} {{cycle}} charges soon — {{days}} days since you last used it. Worth a look?",
-      "unused": "{{price}} {{cycle}} charges soon — you flagged this as unused. Cancel?",
-      "neutral": "{{price}} {{cycle}} charges soon — worth a quick review first."
+      "staleCancel": "{{price}} {{cycle}} charges again — that's {{yearly}}/yr for something you haven't opened in {{days}} days 😶 Cancel?",
+      "staleReview": "{{price}} {{cycle}} charges again — {{yearly}}/yr, and {{days}} days since you last used it. Still need it?",
+      "unused": "{{price}} {{cycle}} charges again — {{yearly}}/yr for a sub you flagged as unused 😶 Cancel?",
+      "neutral": "{{price}} {{cycle}} charges again — {{yearly}}/yr. Worth a quick review first."
+    },
+    "action": {
+      "cancel": "Cancel",
+      "used": "Still using"
     }
   }
 }

@@ -1,9 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import Animated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 
 import { Screen } from '@/components/cancly/screen';
@@ -33,6 +33,12 @@ function compact(n: number): string {
   return String(Math.round(n));
 }
 
+/** Spend heatmap: tint accent by how heavy the day is (light → strong). */
+function heatBg(accent: string, intensity: number): string {
+  const a = Math.round(18 + Math.max(0, Math.min(1, intensity)) * 78); // ~0x12..0x60
+  return accent + a.toString(16).padStart(2, '0');
+}
+
 export default function CalendarScreen() {
   const { colors, currency: base } = useSettings();
   const { t } = useTranslation();
@@ -44,6 +50,32 @@ export default function CalendarScreen() {
 
   const [offset, setOffset] = useState(0);
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+
+  // Directional slide+fade when the viewed month changes (forward → in from the
+  // right, back → in from the left). Persistent view, no remount.
+  const dir = useRef(1);
+  const monthAnim = useSharedValue(1);
+  useEffect(() => {
+    monthAnim.value = 0;
+    monthAnim.value = withTiming(1, { duration: 300, easing: Easing.out(Easing.cubic) });
+  }, [offset]);
+  const monthStyle = useAnimatedStyle(() => ({
+    opacity: monthAnim.value,
+    transform: [{ translateX: (1 - monthAnim.value) * dir.current * 28 }],
+  }));
+
+  // Deep-link: focus a specific day (e.g. from the "surprise forecast" insight).
+  // `k` is a per-tap nonce so re-tapping the same date re-focuses.
+  const { focus, k } = useLocalSearchParams<{ focus?: string; k?: string }>();
+  useEffect(() => {
+    if (!focus) return;
+    const [fy, fm, fd] = focus.slice(0, 10).split('-').map(Number);
+    if (!fy || !fm || !fd) return;
+    const now = new Date();
+    dir.current = 1;
+    setOffset((fy - now.getFullYear()) * 12 + (fm - 1 - now.getMonth()));
+    setSelectedDay(fd);
+  }, [focus, k]);
 
   const today = new Date();
   const viewed = new Date(today.getFullYear(), today.getMonth() + offset, 1);
@@ -68,13 +100,21 @@ export default function CalendarScreen() {
   const monthStats = useMemo(() => {
     let count = 0;
     let total = 0;
+    let maxDay = 0;
+    let maxDayNum = 0;
     for (const day of Object.keys(byDay)) {
+      let dayTotal = 0;
       for (const s of byDay[Number(day)]) {
         count += 1;
-        total += convert(splitShare(s.price, s.splitWith), s.currency ?? base, base);
+        dayTotal += convert(splitShare(s.price, s.splitWith), s.currency ?? base, base);
+      }
+      total += dayTotal;
+      if (dayTotal > maxDay) {
+        maxDay = dayTotal;
+        maxDayNum = Number(day);
       }
     }
-    return { count, total };
+    return { count, total, maxDay, maxDayNum };
   }, [byDay, base]);
 
   const upcoming = useMemo(
@@ -99,13 +139,17 @@ export default function CalendarScreen() {
     ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
   ];
 
-  const goMonth = (dir: -1 | 1) => {
+  const goMonth = (d: -1 | 1) => {
+    dir.current = d;
     setSelectedDay(null);
-    setOffset((o) => o + dir);
+    setOffset((o) => o + d);
   };
   const goToday = () => {
     setSelectedDay(null);
-    setOffset(0);
+    setOffset((o) => {
+      dir.current = o > 0 ? -1 : 1;
+      return 0;
+    });
   };
 
   const selectedSubs = selectedDay != null ? byDay[selectedDay] ?? [] : null;
@@ -136,7 +180,7 @@ export default function CalendarScreen() {
         </View>
 
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: insets.bottom + 110 }}>
-          <Animated.View key={`${year}-${month}`} entering={FadeIn.duration(220)}>
+          <Animated.View style={monthStyle}>
             <GlassCard radius={28} intensity={26}>
               <View style={{ padding: 18 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -183,6 +227,7 @@ export default function CalendarScreen() {
                     const hl = isCurrentMonth && n === todayDate;
                     const selected = selectedDay === n;
                     const isPast = (offset < 0) || (isCurrentMonth && n < todayDate);
+                    const past = isPast && !hl && !selected;
 
                     return (
                       <View key={n} style={{ width: `${100 / 7}%`, height: 50, padding: 2 }}>
@@ -195,11 +240,25 @@ export default function CalendarScreen() {
                             alignItems: 'center',
                             justifyContent: 'center',
                             borderRadius: 11,
-                            backgroundColor: hl ? colors.accent : selected ? colors.accentSoft : subs ? colors.glass : 'transparent',
+                            backgroundColor: hl
+                              ? colors.accent
+                              : selected
+                                ? colors.accentSoft
+                                : subs
+                                  ? past
+                                    ? colors.glass
+                                    : heatBg(colors.accent, monthStats.maxDay > 0 ? dayTotal / monthStats.maxDay : 0)
+                                  : 'transparent',
                             borderWidth: 1,
                             borderColor:
-                              selected && !hl ? colors.accent + '70' : subs && !hl ? colors.border : 'transparent',
-                            opacity: isPast && !hl && !selected ? 0.45 : 1,
+                              selected && !hl
+                                ? colors.accent + '70'
+                                : subs && !hl
+                                  ? past
+                                    ? colors.border
+                                    : colors.accent + '2E'
+                                  : 'transparent',
+                            opacity: past && !subs ? 0.5 : 1,
                           }}
                         >
                           <Text
@@ -208,7 +267,7 @@ export default function CalendarScreen() {
                               {
                                 fontFamily: hl ? FONT.display700 : FONT.text600,
                                 fontSize: 13,
-                                color: hl ? '#1A1023' : colors.text,
+                                color: hl ? '#1A1023' : past ? colors.dim : colors.text,
                               },
                               TABULAR,
                             ]}
@@ -225,7 +284,7 @@ export default function CalendarScreen() {
                                   fontFamily: FONT.text700,
                                   fontSize: 8.5,
                                   marginTop: 1,
-                                  color: hl ? '#1A1023' : colors.accent,
+                                  color: hl ? '#1A1023' : past ? colors.faint : colors.accent,
                                 },
                                 TABULAR,
                               ]}
@@ -240,6 +299,15 @@ export default function CalendarScreen() {
                     );
                   })}
                 </View>
+
+                {monthStats.count > 0 && monthStats.maxDayNum > 0 && (
+                  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: 14 }}>
+                    <Ionicons name="flame" size={12} color={colors.accent} />
+                    <Text style={{ fontFamily: FONT.text600, fontSize: 11.5, color: colors.dim }}>
+                      {t('calendar.heaviestDay')} · {formatDate(toISODate(new Date(year, month, monthStats.maxDayNum)))} · {money(monthStats.maxDay, 0)}
+                    </Text>
+                  </View>
+                )}
               </View>
             </GlassCard>
           </Animated.View>

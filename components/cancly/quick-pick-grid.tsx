@@ -11,7 +11,7 @@ import { FONT } from '@/lib/theme';
 const GAP = 10;
 const COLS = 3;
 
-/** Grid of selectable service chips. Selection state is owned by the parent. */
+/** Grid of selectable service chips (logo + name). Selection owned by parent. */
 export function QuickPickGrid({
   items,
   picked,
@@ -40,20 +40,27 @@ export function QuickPickGrid({
             }}
             style={({ pressed }) => ({
               width: itemW,
-              paddingVertical: 15,
-              borderRadius: 13,
+              paddingTop: 13,
+              paddingBottom: 12,
+              paddingHorizontal: 8,
+              borderRadius: 16,
               alignItems: 'center',
-              gap: 8,
-              opacity: pressed ? 0.75 : 1,
-              backgroundColor: sel ? colors.accent + '1C' : colors.cardStrong,
+              gap: 9,
+              transform: [{ scale: pressed ? 0.96 : 1 }],
+              backgroundColor: sel ? colors.accent + '22' : colors.cardStrong,
               borderWidth: 1,
-              borderColor: sel ? colors.accent + '90' : colors.border,
+              borderColor: sel ? colors.accent : colors.border,
+              shadowColor: sel ? colors.accent : '#000',
+              shadowOpacity: sel ? 0.25 : colors.isDark ? 0.28 : 0.08,
+              shadowRadius: sel ? 12 : 9,
+              shadowOffset: { width: 0, height: sel ? 5 : 4 },
+              elevation: sel ? 5 : 3,
             })}
           >
-            <BrandLogo brand={getBrand(brand.name, brand.category)} size={42} />
+            <BrandLogo brand={getBrand(brand.name, brand.category)} size={46} />
             <Text
               numberOfLines={1}
-              style={{ fontFamily: sel ? FONT.text700 : FONT.text600, fontSize: 11.5, color: sel ? colors.text : colors.dim, maxWidth: itemW - 14 }}
+              style={{ fontFamily: FONT.text700, fontSize: 12, color: sel ? colors.text : colors.dim, maxWidth: itemW - 16 }}
             >
               {brand.name}
             </Text>
@@ -61,11 +68,11 @@ export function QuickPickGrid({
               <View
                 style={{
                   position: 'absolute',
-                  top: 7,
-                  right: 7,
-                  width: 18,
-                  height: 18,
-                  borderRadius: 9,
+                  top: 8,
+                  right: 8,
+                  width: 19,
+                  height: 19,
+                  borderRadius: 10,
                   backgroundColor: colors.accent,
                   alignItems: 'center',
                   justifyContent: 'center',

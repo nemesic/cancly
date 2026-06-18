@@ -1,50 +1,74 @@
-# Welcome to your Expo app 👋
+# Cancly
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A subscription tracker that keeps all your recurring payments in one place — see what you spend, get reminded before each charge, and find what to cancel. Fully on-device: your data never leaves the phone, no account, no backend.
 
-## Get started
+Built with Expo + React Native + TypeScript. **Android first** — iOS is planned for a later release.
 
-1. Install dependencies
+## Features
 
-   ```bash
-   npm install
-   ```
+**Track**
+- Add subscriptions with a built-in catalog of 180+ services (logos, colours, suggested prices) — including Ukrainian ones (Megogo, Sweet.tv, Kyivstar TV, OLL.TV, Setanta…).
+- Monthly / yearly spend at a glance, "due soon" strip, next-charge dates.
+- Weekly / monthly / yearly billing cycles, free-trial flag, split-with-others, price history.
 
-2. Start the app
+**Multi-currency**
+- ₴ UAH, $ USD, € EUR with live exchange rates from the official **National Bank of Ukraine** API (cached, offline-friendly, manual refresh).
+- Everything converts to your base currency automatically.
 
-   ```bash
-   npx expo start
-   ```
+**Insights**
+- Smart cards: trials ending, price hikes, unused subs, category-heavy spend, upcoming spikes.
+- **FX insight** — flags when a foreign-currency sub costs more *because the exchange rate moved, not the price*.
 
-In the output, you'll find options to open the app in a
+**Discover**
+- **Scan a bank statement** (monobank / Privat24 CSV) — finds recurring charges on-device and suggests them as subscriptions.
+- **Cancly Wrapped** — a shareable monthly / yearly summary poster.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+**Manage & save**
+- Per-service "how to cancel" guides with a direct cancellation link (Ukrainian + global services).
+- Savings tracker: cancellations history, milestones, potential savings, trial radar.
+- Charge calendar and spend breakdown (donut + forecast + top spend).
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+**Other**
+- Local reminders before charges.
+- Light / dark themes, English & Ukrainian.
+- Import / export (JSON & CSV) and a printable annual PDF report.
 
-## Get a fresh project
+## Tech stack
 
-When you're ready, run:
+- **Expo SDK 54** (React Native, new architecture, React Compiler)
+- **TypeScript**
+- **Expo Router** — file-based navigation
+- **i18next / react-i18next** — localization (en, uk)
+- **react-native-reanimated** — animations
+- **AsyncStorage** — on-device persistence (with schema versioning + validation)
+
+## Getting started
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Then run it on:
+- an [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/) or a physical device via [Expo Go](https://expo.dev/go) — the primary target.
 
-## Learn more
+The project is Expo, so an [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/) and the web build (`w` in the Expo CLI) also work during development — but Android is what's being shipped first.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Project structure
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```
+app/                file-based routes (tabs, form, detail, wrapped, import-statement…)
+components/cancly/   UI building blocks (cards, charts, grids, settings panel…)
+hooks/               app state (subscriptions, settings)
+lib/                 domain logic
+  brands.ts          service catalog + logo/price/cancel-guide lookup
+  rates.ts           NBU exchange rates, history, FX trend
+  statement.ts       bank-statement parser + recurring-charge detector
+  insights.ts        smart insight engine
+  validate.ts        storage/import data validation
+  i18n/              translations
+```
 
-## Join the community
+## Privacy
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+All data is stored locally on the device. Bank statements are parsed on-device and nothing is uploaded — there is no server and no sign-in.

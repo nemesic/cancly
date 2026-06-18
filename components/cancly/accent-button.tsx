@@ -16,7 +16,6 @@ interface AccentProps {
   paddingV?: number;
   fontSize?: number;
   radius?: number;
-  disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -29,14 +28,13 @@ export function AccentButton({
   paddingV = 15,
   fontSize = 15,
   radius = 12,
-  disabled,
   style,
 }: AccentProps) {
   const r = Math.min(radius, MAX_RADIUS);
   return (
     <Spring
-      onPress={disabled ? undefined : onPress}
-      scaleTo={disabled ? 1 : 0.96}
+      onPress={onPress}
+      scaleTo={0.96}
       style={[
         {
           borderRadius: r,
@@ -48,7 +46,6 @@ export function AccentButton({
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 6 },
           elevation: 5,
-          opacity: disabled ? 0.4 : 1,
         },
         style,
       ]}
@@ -74,7 +71,6 @@ interface GhostProps {
   label: string;
   icon?: keyof typeof Ionicons.glyphMap;
   onPress?: () => void;
-  /** optional tint for text/icon (e.g. danger) — defaults to primary text */
   tint?: string;
   paddingV?: number;
   fontSize?: number;
@@ -82,7 +78,6 @@ interface GhostProps {
   style?: StyleProp<ViewStyle>;
 }
 
-// Secondary action — flat translucent surface with a hairline border. Always
 export function GhostButton({
   label,
   icon,

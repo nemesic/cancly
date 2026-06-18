@@ -27,6 +27,7 @@ interface SettingsState extends Settings {
   setCurrency: (c: Currency) => void;
   setReminderDays: (r: number) => void;
   setNotifications: (b: boolean) => void;
+  setTouristMode: (b: boolean) => void;
   openSettings: () => void;
   closeSettings: () => void;
 }
@@ -75,6 +76,7 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       setCurrency: (currency) => patch({ currency }),
       setReminderDays: (reminderDays) => patch({ reminderDays }),
       setNotifications: (notifications) => patch({ notifications }),
+      setTouristMode: (touristMode) => patch({ touristMode }),
       openSettings: () => setSettingsOpen(true),
       closeSettings: () => setSettingsOpen(false),
     };

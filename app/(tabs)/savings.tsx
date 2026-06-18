@@ -16,8 +16,11 @@ import { FONT, TABULAR } from '@/lib/theme';
 import { getBrand } from '@/lib/brands';
 import { daysUntil, dueLabel, formatDate, parseISODate, splitShare, toMonthly } from '@/lib/format';
 import { convert } from '@/lib/rates';
+import { earnedCount, getBadges, getLevel, type Badge, type LevelTier } from '@/lib/achievements';
 
-const MILESTONES_USD = [25, 50, 100, 250, 500, 1000, 2500, 5000];
+const LEVEL_EMOJI: Record<LevelTier, string> = { none: '🌱', bronze: '🥉', silver: '🥈', gold: '🥇', legend: '👑' };
+const LEVEL_ORDER: LevelTier[] = ['none', 'bronze', 'silver', 'gold', 'legend'];
+const nextTierName = (tier: LevelTier): LevelTier => LEVEL_ORDER[Math.min(LEVEL_ORDER.length - 1, LEVEL_ORDER.indexOf(tier) + 1)];
 
 export default function SavingsScreen() {
   const { colors, currency: base } = useSettings();
@@ -42,13 +45,26 @@ export default function SavingsScreen() {
     [subscriptions, base]
   );
 
+  const shared = useMemo(() => {
+    const list = subscriptions.filter((s) => s.splitWith && s.splitWith > 1);
+    let yourShare = 0;
+    let saved = 0;
+    for (const s of list) {
+      const full = convert(toMonthly(s.price, s.cycle), s.currency ?? base, base);
+      const mine = full / (s.splitWith ?? 1);
+      yourShare += mine;
+      saved += full - mine;
+    }
+    return { count: list.length, yourShare, saved };
+  }, [subscriptions, base]);
+
   const yearlySaved = monthlySaved * 12;
-  const milestone = useMemo(() => {
-    const thresholds = MILESTONES_USD.map((m) => convert(m, '$', base));
-    const next = thresholds.find((m) => m > yearlySaved) ?? thresholds[thresholds.length - 1];
-    const achieved = thresholds.filter((m) => m <= yearlySaved).length;
-    return { next, achieved, ratio: Math.min(1, yearlySaved / next) };
-  }, [yearlySaved, base]);
+  const usdToBase = useMemo(() => (usd: number) => convert(usd, '$', base), [base]);
+  const level = useMemo(() => getLevel(yearlySaved, usdToBase), [yearlySaved, usdToBase]);
+  const badges = useMemo(
+    () => getBadges(subscriptions, cancellations, yearlySaved, usdToBase),
+    [subscriptions, cancellations, yearlySaved, usdToBase]
+  );
 
   function onShare() {
     Share.share({
@@ -134,11 +150,10 @@ export default function SavingsScreen() {
                         justifyContent: 'center',
                       }}
                     >
-                      <Ionicons name="trophy" size={15} color={colors.accent} />
+                      <Text style={{ fontSize: 15 }}>{LEVEL_EMOJI[level.tier]}</Text>
                     </View>
-                    <Text style={{ fontFamily: FONT.text700, fontSize: 11, letterSpacing: 1, color: colors.dim }}>
-                      {t('savings.milestone')}
-                      {milestone.achieved > 0 ? ` · ${milestone.achieved} 🏆` : ''}
+                    <Text style={{ fontFamily: FONT.text700, fontSize: 13, color: colors.text }}>
+                      {t(`level.${level.tier}`)}
                     </Text>
                   </View>
                   <Pressable hitSlop={8} onPress={onShare}>
@@ -150,15 +165,17 @@ export default function SavingsScreen() {
                   <Text style={[{ fontFamily: FONT.display700, fontSize: 21, color: colors.text }, TABULAR]}>
                     {money(yearlySaved, 0)}
                   </Text>
-                  <Text style={[{ fontFamily: FONT.text500, fontSize: 12.5, color: colors.faint, marginBottom: 2 }, TABULAR]}>
-                    / {money(milestone.next, 0)} {t('stats.perYear')}
-                  </Text>
+                  {level.nextThreshold ? (
+                    <Text style={[{ fontFamily: FONT.text500, fontSize: 12.5, color: colors.faint, marginBottom: 2 }, TABULAR]}>
+                      / {money(level.nextThreshold, 0)} {t('stats.perYear')}
+                    </Text>
+                  ) : null}
                 </View>
 
                 <View style={{ height: 8, borderRadius: 5, backgroundColor: colors.glass, overflow: 'hidden', marginTop: 10 }}>
                   <View
                     style={{
-                      width: `${Math.max(4, Math.round(milestone.ratio * 100))}%`,
+                      width: `${Math.max(4, Math.round(level.ratio * 100))}%`,
                       height: '100%',
                       borderRadius: 5,
                       backgroundColor: colors.accent,
@@ -166,12 +183,31 @@ export default function SavingsScreen() {
                   />
                 </View>
                 <Text style={[{ fontFamily: FONT.text500, fontSize: 11.5, color: colors.dim, marginTop: 8 }, TABULAR]}>
-                  {milestone.ratio >= 1
-                    ? t('savings.milestoneDone')
-                    : t('savings.milestoneNext', { amount: money(Math.max(0, milestone.next - yearlySaved), 0) })}
+                  {level.nextThreshold
+                    ? t('level.next', {
+                        tier: t(`level.${nextTierName(level.tier)}`),
+                        amount: money(Math.max(0, level.nextThreshold - yearlySaved), 0),
+                      })
+                    : t('level.maxed')}
                 </Text>
               </View>
             </GlassCard>
+          )}
+
+          {/* identity badges — what you've unlocked, what's left */}
+          {subscriptions.length > 0 && (
+            <>
+              <Text style={{ fontFamily: FONT.text700, fontSize: 12, letterSpacing: 0.8, color: colors.dim, marginTop: 22, marginBottom: 12, marginLeft: 4 }}>
+                {t('badge.section')} · {earnedCount(badges)}/{badges.length}
+              </Text>
+              <GlassCard radius={13}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ padding: 12, gap: 10 }}>
+                  {badges.map((b) => (
+                    <BadgeChip key={b.id} badge={b} />
+                  ))}
+                </ScrollView>
+              </GlassCard>
+            </>
           )}
 
           {cancellations.length > 0 && (
@@ -220,6 +256,26 @@ export default function SavingsScreen() {
                 </View>
                 <Text style={[{ fontFamily: FONT.display700, fontSize: 16, color: colors.warn }, TABULAR]}>
                   {money(potential)}{t('savings.perMonthSmall')}
+                </Text>
+              </View>
+            </GlassCard>
+          )}
+
+          {/* shared plans overview */}
+          {shared.count > 0 && (
+            <GlassCard radius={13} style={{ marginTop: 12 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 15 }}>
+                <View style={{ width: 38, height: 38, borderRadius: 11, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="people" size={18} color={colors.accent} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: FONT.text700, fontSize: 14, color: colors.text }}>{t('savings.sharedTitle')}</Text>
+                  <Text style={{ fontFamily: FONT.text500, fontSize: 11.5, color: colors.dim, marginTop: 1 }}>
+                    {t('savings.sharedSub', { count: shared.count, saved: money(shared.saved, 0) })}
+                  </Text>
+                </View>
+                <Text style={[{ fontFamily: FONT.display700, fontSize: 16, color: colors.text }, TABULAR]}>
+                  {money(shared.yourShare)}{t('savings.perMonthSmall')}
                 </Text>
               </View>
             </GlassCard>
@@ -409,6 +465,32 @@ export default function SavingsScreen() {
         </ScrollView>
       </SafeAreaView>
     </Screen>
+  );
+}
+
+function BadgeChip({ badge }: { badge: Badge }) {
+  const { colors } = useSettings();
+  const { t } = useTranslation();
+  return (
+    <View
+      style={{
+        width: 96,
+        alignItems: 'center',
+        gap: 7,
+        paddingVertical: 14,
+        paddingHorizontal: 8,
+        borderRadius: 14,
+        backgroundColor: badge.earned ? colors.accentSoft : colors.glass,
+        borderWidth: 1,
+        borderColor: badge.earned ? colors.accent + '45' : colors.border,
+        opacity: badge.earned ? 1 : 0.5,
+      }}
+    >
+      <Text style={{ fontSize: 26 }}>{badge.emoji}</Text>
+      <Text numberOfLines={2} style={{ fontFamily: FONT.text700, fontSize: 11, color: colors.text, textAlign: 'center', lineHeight: 14 }}>
+        {t(`badge.${badge.id}.name`)}
+      </Text>
+    </View>
   );
 }
 

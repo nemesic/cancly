@@ -23,6 +23,10 @@ import { daysUntil, dueLabel, formatDate, splitShare, toMonthly } from '@/lib/fo
 import { convert } from '@/lib/rates';
 import { getReviewNudge, getTopInsight, type Insight } from '@/lib/insights';
 import { getVerdict } from '@/lib/advisor';
+import { hasRecentActivity } from '@/lib/activity';
+import type { Currency } from '@/lib/settings';
+
+const ALL_CURRENCIES: Currency[] = ['₴', '$', '€'];
 import type { Subscription } from '@/lib/types';
 
 type SortMode = 'date' | 'price' | 'name';
@@ -35,12 +39,13 @@ export default function HomeScreen() {
   const money = useMoney();
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { subscriptions, monthlySpend, yearlySpend, monthlySaved, loading, cancelAndSave, remove, markUsedToday, toggleUnused } =
+  const { subscriptions, cancellations, monthlySpend, yearlySpend, monthlySaved, loading, cancelAndSave, remove, markUsedToday, toggleUnused } =
     useSubscriptions();
 
   const [sort, setSort] = useState<SortMode>('date');
 
   const nudge = useMemo(() => getReviewNudge(subscriptions), [subscriptions]);
+  const showActivityDot = useMemo(() => hasRecentActivity(subscriptions, cancellations), [subscriptions, cancellations]);
   const adviceCount = useMemo(
     () => subscriptions.filter((s) => getVerdict(s, subscriptions, currency).call !== 'keep').length,
     [subscriptions, currency]
@@ -93,6 +98,15 @@ export default function HomeScreen() {
 
   const insight = useMemo(() => getTopInsight(subscriptions, currency), [subscriptions, currency]);
 
+  // Monthly total shown in the two other currencies at a glance (small).
+  const altSpend = useMemo(
+    () =>
+      ALL_CURRENCIES.filter((c) => c !== currency).map(
+        (c) => `${c}${Math.round(convert(monthlySpend, currency, c)).toLocaleString('en-US')}`
+      ),
+    [monthlySpend, currency]
+  );
+
   return (
     <Screen>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
@@ -119,13 +133,39 @@ export default function HomeScreen() {
               style={{ height: 52, width: 176, resizeMode: 'contain', marginTop: 2, marginLeft: -4 }}
             />
           </View>
-          <Spring onPress={openSettings}>
-            <GlassCard radius={15}>
-              <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="settings-outline" size={21} color={colors.text} />
-              </View>
-            </GlassCard>
-          </Spring>
+
+          {/* action icons clustered together: notifications/activity · settings */}
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Spring onPress={() => router.push('/activity')}>
+              <GlassCard radius={15}>
+                <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="notifications-outline" size={21} color={colors.text} />
+                  {showActivityDot && (
+                    <View
+                      style={{
+                        position: 'absolute',
+                        top: 10,
+                        right: 11,
+                        width: 9,
+                        height: 9,
+                        borderRadius: 5,
+                        backgroundColor: colors.accent,
+                        borderWidth: 1.5,
+                        borderColor: colors.bg[1],
+                      }}
+                    />
+                  )}
+                </View>
+              </GlassCard>
+            </Spring>
+            <Spring onPress={openSettings}>
+              <GlassCard radius={15}>
+                <View style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="settings-outline" size={21} color={colors.text} />
+                </View>
+              </GlassCard>
+            </Spring>
+          </View>
         </View>
 
         {isEmpty ? (
@@ -171,6 +211,11 @@ export default function HomeScreen() {
                   <Text style={[{ fontFamily: FONT.text500, fontSize: 13, color: colors.faint, marginTop: 9 }, TABULAR]}>
                     {t('home.perYear', { amount: money(yearlySpend, 0) })}
                   </Text>
+                  {monthlySpend > 0 && (
+                    <Text style={[{ fontFamily: FONT.text500, fontSize: 12, color: colors.faint, marginTop: 3 }, TABULAR]}>
+                      ≈ {altSpend.join('  ·  ')}
+                    </Text>
+                  )}
 
                   <View style={{ flexDirection: 'row', marginTop: 20, paddingTop: 18, borderTopWidth: 1, borderTopColor: colors.border }}>
                     <Stat

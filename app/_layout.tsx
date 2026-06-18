@@ -21,7 +21,8 @@ import {
 import 'react-native-reanimated';
 
 import { SettingsProvider, useSettings } from '@/hooks/use-settings';
-import { SubscriptionProvider } from '@/hooks/use-subscriptions';
+import { SubscriptionProvider, useSubscriptions } from '@/hooks/use-subscriptions';
+import { ACTION_CANCEL, ACTION_USED } from '@/lib/notifications';
 import { ErrorBoundary } from '@/components/cancly/error-boundary';
 import { SettingsPanel } from '@/components/cancly/settings-panel';
 import { UndoSnackbar } from '@/components/cancly/undo-snackbar';
@@ -77,16 +78,25 @@ export default function RootLayout() {
 function Root() {
   const { colors } = useSettings();
   const router = useRouter();
+  const { markUsedToday } = useSubscriptions();
 
   useEffect(() => {
     function handle(response: Notifications.NotificationResponse | null) {
       const id = response?.notification.request.content.data?.id;
-      if (typeof id === 'string' && id.length > 0) router.push(`/subscription/${id}`);
+      if (typeof id !== 'string' || id.length === 0) return;
+      // "Still using" button: mark used in the background, no navigation.
+      if (response?.actionIdentifier === ACTION_USED) {
+        markUsedToday(id);
+        return;
+      }
+      // "Cancel" button → land on the cancel guide; plain tap → the detail screen.
+      const focus = response?.actionIdentifier === ACTION_CANCEL ? '?focus=cancel' : '';
+      router.push(`/subscription/${id}${focus}`);
     }
     Notifications.getLastNotificationResponseAsync().then(handle);
     const subscription = Notifications.addNotificationResponseReceivedListener(handle);
     return () => subscription.remove();
-  }, [router]);
+  }, [router, markUsedToday]);
 
   return (
     <>
@@ -102,6 +112,7 @@ function Root() {
         <Stack.Screen name="import-statement" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="wrapped" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="subscription/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="activity" options={{ animation: 'slide_from_left' }} />
       </Stack>
       <SettingsPanel />
       <UndoSnackbar />

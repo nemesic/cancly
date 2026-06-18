@@ -19,8 +19,10 @@ export function sanitizeSubscription(raw: any): Subscription | null {
   if (!raw || typeof raw !== 'object') return null;
   if (typeof raw.name !== 'string' || !raw.name.trim()) return null;
 
+  // Allow exactly 0 as an "unset" price (e.g. a quick-added global service the
+  // user hasn't priced yet); only negative / non-numeric values are dropped.
   const price = typeof raw.price === 'number' ? raw.price : parseFloat(raw.price);
-  if (!Number.isFinite(price) || price <= 0) return null;
+  if (!Number.isFinite(price) || price < 0) return null;
 
   if (typeof raw.nextPayment !== 'string' || !ISO_DATE.test(raw.nextPayment)) return null;
 
@@ -34,9 +36,17 @@ export function sanitizeSubscription(raw: any): Subscription | null {
     lastUsed: typeof raw.lastUsed === 'string' ? raw.lastUsed : undefined,
     unused: !!raw.unused,
     isTrial: !!raw.isTrial,
+    travel: !!raw.travel,
     reminderDays: typeof raw.reminderDays === 'number' ? raw.reminderDays : undefined,
     priceHistory: Array.isArray(raw.priceHistory)
       ? raw.priceHistory.filter((h: any) => h && typeof h.price === 'number' && typeof h.changedAt === 'string')
+      : undefined,
+    addedAt: typeof raw.addedAt === 'string' ? raw.addedAt : undefined,
+    sharedWith: Array.isArray(raw.sharedWith)
+      ? raw.sharedWith
+          .filter((x: any) => typeof x === 'string' && x.trim())
+          .map((x: string) => x.trim())
+          .slice(0, 20)
       : undefined,
     currency: ((CURRENCIES as readonly string[]).includes(raw.currency) ? raw.currency : undefined) as
       | Currency
